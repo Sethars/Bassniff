@@ -1,0 +1,40 @@
+{
+  "version": "IFRA-51-CAT4-r1",
+  "kind": "OFFICIAL",
+  "category": 4,
+  "edition": "IFRA ke-51 · subset dua standar",
+  "verifiedOn": "2026-12-05",
+  "overview": "https://d3t14p1xronwr0.cloudfront.net/docs/Standards-Documentation/ifra-51st-amendment-ifra-standards-overview.xlsx",
+  "annex": "https://d3t14p1xronwr0.cloudfront.net/docs/Standards-Documentation/ifra-51st-amendment-annex-on-contributions-from-other-sources.xlsx",
+  "rules": [
+    {
+      "id": "IFRA_STD_087",
+      "name": "Bergamot oil expressed",
+      "cas": ["8007-75-8", "89957-91-5"],
+      "synonyms": [],
+      "type": "RESTRICTION",
+      "category": 4,
+      "limit": "0.40",
+      "unit": "% w/w",
+      "amendment": 49,
+      "source": "https://d3t14p1xronwr0.cloudfront.net/docs/standards/IFRA_STD_087.pdf",
+      "verifiedOn": "2026-12-05",
+      "reviewNote": "Batas dasar untuk minyak peras saat kadar furokumarin tidak diketahui. Verifikasi grade terkonsentrasi dan efek kombinasi fototoksik di panduan IFRA sebelum pengujian. Jika grade atau skenario memiliki batas berbeda, lakukan penilaian terpisah."
+    },
+    {
+      "id": "IFRA_STD_186",
+      "name": "Limonene",
+      "cas": ["138-86-3", "7705-14-8", "5989-27-5", "5989-54-8"],
+      "synonyms": ["p-Mentha-1,8-diene", "Dipentene"],
+      "type": "SPECIFICATION",
+      "category": 4,
+      "limit": "20",
+      "unit": "mmol/L",
+      "measurement": "Nilai peroksida (metode analitik IFRA)",
+      "comparator": "LT",
+      "amendment": 29,
+      "source": "https://d3t14p1xronwr0.cloudfront.net/docs/standards/IFRA_STD_186.pdf",
+      "verifiedOn": "2026-12-05"
+    }
+  ]
+}

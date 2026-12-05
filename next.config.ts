@@ -8,6 +8,10 @@ const config: NextConfig = {
   devIndicators: false,
   async headers() {
     return [
+      { source: "/tester/:path*", headers: [
+        { key: "Cache-Control", value: "no-store" },
+        { key: "Referrer-Policy", value: "no-referrer" },
+      ] },
       { source: "/daftar/perfumer/:path*", headers: [
         { key: "Cache-Control", value: "no-store" },
         { key: "Referrer-Policy", value: "no-referrer" },

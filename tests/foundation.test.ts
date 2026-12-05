@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { setTimeout } from "node:timers/promises";
+import { requireQaDatabase } from "./helpers/qa-guard";
+
+requireQaDatabase();
 
 const base = (process.env.BETTER_AUTH_URL ?? "http://127.0.0.1:3100").replace(/\/$/, "");
 const password = process.env.DEMO_PASSWORD;
@@ -44,12 +47,12 @@ test("Login dan cakupan peran serta workspace diperiksa juga pada URL/API langsu
   const landing = await request("/staff", owner);
   assert.match(landing.headers.get("location") ?? "", /view=overview/);
   const perfumerLanding = await request("/staff", perfumer);
-  assert.match(perfumerLanding.headers.get("location") ?? "", /view=projects/);
+  assert.match(perfumerLanding.headers.get("location") ?? "", /view=rd/);
 
   const { projects } = await json<{ projects: { id: string }[] }>(await request("/api/staff/data", perfumer));
   assert.deepEqual(projects.map(project => project.id), ["demo-senja"]);
   assert.equal((await request("/api/staff/data?project=demo-unassigned", perfumer)).status, 404);
-  assert.equal((await request("/staff?view=projects&project=demo-unassigned", perfumer)).status, 404);
+  assert.equal((await request("/staff?view=rd&project=demo-unassigned", perfumer)).status, 404);
   assert.equal((await request("/api/staff/data?view=catalog", perfumer)).status, 403);
   assert.equal((await request("/api/staff/invite-perfumer", perfumer, { email: "blocked@bassniff.test" })).status, 403);
   assert.equal((await request("/api/staff/data?project=demo-private", owner)).status, 404);

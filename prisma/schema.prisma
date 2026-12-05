@@ -7,6 +7,17 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum IfraBasis {
+  FINISHED
+  CONCENTRATE
+}
+
+enum IfraStatus {
+  PASS
+  REVIEW
+  REJECT
+}
+
 enum Role {
   OWNER
   PERFUMER
@@ -146,6 +157,9 @@ model Project {
   budget             Decimal             @db.Decimal(12, 2)
   bottleGrams        Int
   batchGrams         Int
+  ifraBasis          IfraBasis?
+  ifraDilutionBps    Int?
+  ifraProposalReport Json?
   finalId            String?             @unique
   finalFormula       FormulaVersion?     @relation("Final", fields: [finalId], references: [id], onDelete: SetNull)
   createdAt          DateTime            @default(now())
@@ -189,6 +203,7 @@ model Material {
   stockGrams  Decimal             @db.Decimal(12, 3)
   maxBps      Int
   tags        Json
+  ifraProfile Json?
   palette     ProjectMaterial[]
   ingredients FormulaIngredient[]
 
@@ -224,6 +239,9 @@ model FormulaVersion {
   bottleGrams     Int
   method          String
   rationale       Json
+  ifraBasis       IfraBasis?
+  ifraDilutionBps Int?
+  ifraChecks      IfraScreening[]
   mixedAt         DateTime?
   createdAt       DateTime            @default(now())
   ingredients     FormulaIngredient[]
@@ -233,6 +251,30 @@ model FormulaVersion {
 
   @@unique([projectId, label, version])
   @@map("formula_versions")
+}
+
+model IfraRuleSet {
+  version    String          @id
+  manifest   Json
+  importedAt DateTime        @default(now())
+  screenings IfraScreening[]
+
+  @@map("ifra_rule_sets")
+}
+
+model IfraScreening {
+  id             String         @id @default(cuid())
+  formulaId      String
+  formula        FormulaVersion @relation(fields: [formulaId], references: [id], onDelete: Cascade)
+  ruleSetVersion String?
+  ruleSet        IfraRuleSet?   @relation(fields: [ruleSetVersion], references: [version], onDelete: Restrict)
+  status         IfraStatus
+  category       Int
+  report         Json
+  createdAt      DateTime       @default(now())
+
+  @@index([formulaId, createdAt])
+  @@map("ifra_screenings")
 }
 
 model FormulaIngredient {

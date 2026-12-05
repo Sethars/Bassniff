@@ -1,0 +1,45 @@
+{
+  "version": "SIM-CAT4-r1",
+  "kind": "SIMULATION",
+  "category": 4,
+  "edition": "Data simulasi · standar fiktif",
+  "verifiedOn": "2026-12-05",
+  "rules": [
+    {
+      "id": "SIM-RESTRICT",
+      "name": "Komponen A (simulasi)",
+      "type": "RESTRICTION",
+      "limit": "0.50",
+      "unit": "% w/w",
+      "cas": [],
+      "synonyms": [],
+      "amendment": null,
+      "category": 4,
+      "verifiedOn": "2026-12-05"
+    },
+    {
+      "id": "SIM-PROHIBIT",
+      "name": "Komponen B (simulasi)",
+      "type": "PROHIBITION",
+      "cas": [],
+      "synonyms": [],
+      "amendment": null,
+      "category": 4,
+      "verifiedOn": "2026-12-05"
+    },
+    {
+      "id": "SIM-SPEC",
+      "name": "Komponen C (simulasi)",
+      "type": "SPECIFICATION",
+      "limit": "15",
+      "unit": "mmol/L",
+      "measurement": "Nilai spesifikasi simulasi",
+      "comparator": "LT",
+      "cas": [],
+      "synonyms": [],
+      "amendment": null,
+      "category": 4,
+      "verifiedOn": "2026-12-05"
+    }
+  ]
+}

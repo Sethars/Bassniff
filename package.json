@@ -12,7 +12,12 @@
     "db:up": "bash scripts/local-db.sh",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "node --env-file=.env --import tsx prisma/seed.ts",
-    "test": "node --env-file=.env --import tsx --test tests/foundation.test.ts"
+    "test": "node --import tsx --test tests/models.test.ts tests/ifra.test.ts tests/release-scope.test.ts",
+    "ifra:import": "node --env-file=.env --import tsx prisma/import-ifra.ts",
+    "test:brief": "node --env-file=.env --import tsx --test tests/brief-flow.test.ts",
+    "test:tester": "node --env-file=.env --import tsx --test tests/tester-flow.test.ts",
+    "test:foundation": "node --env-file=.env --import tsx --test tests/foundation.test.ts",
+    "test:e2e": "node --env-file=.env --import tsx --test tests/flow.test.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.0",
