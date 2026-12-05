@@ -1,0 +1,383 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  PERFUMER
+}
+
+enum Choice {
+  FIRST
+  SECOND
+  TIE
+  ABSTAIN
+}
+
+enum RecommendationState {
+  PENDING
+  APPROVED
+  DEFERRED
+}
+
+model User {
+  id            String                @id
+  name          String
+  email         String                @unique
+  emailVerified Boolean
+  image         String?
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  memberships   WorkspaceMembership[]
+  assignments   ProjectAssignment[]
+  evaluations   SensoryEvaluation[]
+
+  @@map("users")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("auth_sessions")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("auth_accounts")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+  @@map("auth_verifications")
+}
+
+model Workspace {
+  id              String                @id @default(cuid())
+  name            String
+  demo            Boolean               @default(false)
+  memberships     WorkspaceMembership[]
+  projects        Project[]
+  materials       Material[]
+  perfumerInvites PerfumerInvite[]
+
+  @@map("workspaces")
+}
+
+model PerfumerInvite {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  email       String
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@map("perfumer_invites")
+}
+
+model WorkspaceMembership {
+  workspaceId String
+  userId      String
+  role        Role
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([workspaceId, userId])
+  @@map("workspace_memberships")
+}
+
+model ProjectAssignment {
+  projectId String
+  userId    String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, userId])
+  @@map("project_assignments")
+}
+
+model Project {
+  id                 String              @id @default(cuid())
+  workspaceId        String
+  workspace          Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name               String
+  concept            String
+  segment            String
+  priorities         String
+  budget             Decimal             @db.Decimal(12, 2)
+  bottleGrams        Int
+  batchGrams         Int
+  finalId            String?             @unique
+  finalFormula       FormulaVersion?     @relation("Final", fields: [finalId], references: [id], onDelete: SetNull)
+  createdAt          DateTime            @default(now())
+  assignments        ProjectAssignment[]
+  briefs             BriefVersion[]
+  palette            ProjectMaterial[]
+  formulas           FormulaVersion[]
+  sessions           TestSession[]
+
+  @@index([workspaceId])
+  @@map("projects")
+}
+
+model BriefVersion {
+  id              String           @id @default(cuid())
+  projectId       String
+  project         Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  version         Int
+  profile         Json
+  source          Json
+  method          String
+  reviewedBy      String?
+  reviewedAt      DateTime?
+  ownerReviewedBy String?
+  ownerReviewedAt DateTime?
+  approvedAt      DateTime?
+  createdAt       DateTime         @default(now())
+  formulas        FormulaVersion[]
+
+  @@unique([projectId, version])
+  @@map("brief_versions")
+}
+
+model Material {
+  id          String              @id @default(cuid())
+  workspaceId String
+  workspace   Workspace           @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  family      String
+  pricePerKg  Decimal             @db.Decimal(12, 2)
+  stockGrams  Decimal             @db.Decimal(12, 3)
+  maxBps      Int
+  tags        Json
+  palette     ProjectMaterial[]
+  ingredients FormulaIngredient[]
+
+  @@unique([workspaceId, name])
+  @@map("materials")
+}
+
+model ProjectMaterial {
+  projectId  String
+  materialId String
+  maxBps     Int
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  material   Material @relation(fields: [materialId], references: [id], onDelete: Restrict)
+
+  @@id([projectId, materialId])
+  @@map("project_materials")
+}
+
+model FormulaVersion {
+  id              String              @id @default(cuid())
+  projectId       String
+  project         Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  briefId         String
+  brief           BriefVersion        @relation(fields: [briefId], references: [id], onDelete: Restrict)
+  label           String
+  version         Int
+  parentId        String?
+  parent          FormulaVersion?     @relation("Revisions", fields: [parentId], references: [id], onDelete: SetNull)
+  revisions       FormulaVersion[]    @relation("Revisions")
+  costPerBottle   Decimal             @db.Decimal(12, 2)
+  batchCost       Decimal             @db.Decimal(12, 2)
+  batchGrams      Int
+  bottleGrams     Int
+  method          String
+  rationale       Json
+  mixedAt         DateTime?
+  createdAt       DateTime            @default(now())
+  ingredients     FormulaIngredient[]
+  evaluations     SensoryEvaluation[]
+  samples         PhysicalSample[]
+  finalFor        Project?            @relation("Final")
+
+  @@unique([projectId, label, version])
+  @@map("formula_versions")
+}
+
+model FormulaIngredient {
+  formulaId  String
+  materialId String
+  bps        Int
+  formula    FormulaVersion @relation(fields: [formulaId], references: [id], onDelete: Cascade)
+  material   Material       @relation(fields: [materialId], references: [id], onDelete: Restrict)
+
+  @@id([formulaId, materialId])
+  @@map("formula_ingredients")
+}
+
+model SensoryEvaluation {
+  id          String         @id @default(cuid())
+  formulaId   String
+  evaluatorId String
+  formula     FormulaVersion @relation(fields: [formulaId], references: [id], onDelete: Cascade)
+  evaluator   User           @relation(fields: [evaluatorId], references: [id], onDelete: Restrict)
+  scores      Json
+  notes       String
+  loss        Float
+  createdAt   DateTime       @default(now())
+
+  @@map("sensory_evaluations")
+}
+
+model TestSession {
+  id              String                     @id @default(cuid())
+  projectId       String
+  project         Project                    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title           String
+  budget          Int
+  demo            Boolean                    @default(false)
+  createdAt       DateTime                   @default(now())
+  rounds          TestRound[]
+  samples         PhysicalSample[]
+  invites         TesterInvite[]
+  recommendations AllocationRecommendation[]
+
+  @@index([projectId])
+  @@map("test_sessions")
+}
+
+model PhysicalSample {
+  id         String           @id @default(cuid())
+  formulaId  String
+  sessionId  String
+  code       String
+  formula    FormulaVersion   @relation(fields: [formulaId], references: [id], onDelete: Restrict)
+  session    TestSession      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  first      PairAssignment[] @relation("FirstSample")
+  second     PairAssignment[] @relation("SecondSample")
+  planFirst  RoundPair[]      @relation("PlanFirst")
+  planSecond RoundPair[]      @relation("PlanSecond")
+
+  @@unique([sessionId, code])
+  @@unique([sessionId, formulaId])
+  @@map("physical_samples")
+}
+
+model TestRound {
+  id               String                    @id @default(cuid())
+  sessionId        String
+  number           Int
+  recommendationId String?                   @unique
+  recommendation   AllocationRecommendation? @relation(fields: [recommendationId], references: [id], onDelete: SetNull)
+  session          TestSession               @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  pairs            RoundPair[]
+  assignments      PairAssignment[]
+
+  @@unique([sessionId, number])
+  @@map("test_rounds")
+}
+
+model RoundPair {
+  id          String           @id @default(cuid())
+  roundId     String
+  sampleAId   String
+  sampleBId   String
+  quota       Int
+  round       TestRound        @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  sampleA     PhysicalSample   @relation("PlanFirst", fields: [sampleAId], references: [id], onDelete: Restrict)
+  sampleB     PhysicalSample   @relation("PlanSecond", fields: [sampleBId], references: [id], onDelete: Restrict)
+  assignments PairAssignment[]
+
+  @@unique([roundId, sampleAId, sampleBId])
+  @@map("round_pairs")
+}
+
+model TesterInvite {
+  id          String           @id @default(cuid())
+  sessionId   String
+  tokenHash   String           @unique
+  limit       Int
+  expiresAt   DateTime
+  createdAt   DateTime         @default(now())
+  session     TestSession      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  assignments PairAssignment[]
+
+  @@map("tester_invites")
+}
+
+model PairAssignment {
+  id        String         @id @default(cuid())
+  inviteId  String
+  roundId   String
+  pairId    String
+  firstId   String
+  secondId  String
+  createdAt DateTime       @default(now())
+  invite    TesterInvite   @relation(fields: [inviteId], references: [id], onDelete: Cascade)
+  round     TestRound      @relation(fields: [roundId], references: [id], onDelete: Cascade)
+  pair      RoundPair      @relation(fields: [pairId], references: [id], onDelete: Cascade)
+  first     PhysicalSample @relation("FirstSample", fields: [firstId], references: [id], onDelete: Restrict)
+  second    PhysicalSample @relation("SecondSample", fields: [secondId], references: [id], onDelete: Restrict)
+  response  TestResponse?
+
+  @@unique([inviteId, pairId])
+  @@index([pairId])
+  @@map("pair_assignments")
+}
+
+model TestResponse {
+  id           String         @id @default(cuid())
+  assignmentId String         @unique
+  choice       Choice
+  assignment   PairAssignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  createdAt    DateTime       @default(now())
+
+  @@map("test_responses")
+}
+
+model AllocationRecommendation {
+  id        String              @id @default(cuid())
+  sessionId String
+  session   TestSession         @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  state     RecommendationState @default(PENDING)
+  method    String
+  input     Json
+  proposed  Json
+  applied   Json?
+  createdAt DateTime            @default(now())
+  round     TestRound?
+
+  @@index([sessionId])
+  @@map("allocation_recommendations")
+}
