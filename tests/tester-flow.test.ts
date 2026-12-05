@@ -74,3 +74,23 @@ test("pengiriman bersamaan hanya mencatat satu jawaban tidak bisa menilai", asyn
   assert.equal((await testerNext(fixture.tokens[0])).status, "ineligible");
   assert.equal(await db.pairAssignment.count({ where: { inviteId: fixture.invites[0].id } }), 1);
 });
+
+test("seri lalu tidak bisa menilai berhenti tanpa melanjutkan sisa pasangan", async t => {
+  const fixture = await createTesterFixture();
+  t.after(() => removeTesterFixture(fixture));
+  const token = fixture.tokens[0];
+  const first = await testerNext(token);
+  if (first.status !== "pair") throw new Error("Pasangan tidak tersedia");
+  const next = await respond(token, first.pair.id, "TIE");
+  assert.equal(next.status, "pair");
+  if (next.status !== "pair") throw new Error("Seri harus melanjutkan pengujian");
+  const stopped = await respond(token, next.pair.id, "ABSTAIN");
+  assert.equal(stopped.status, "ineligible");
+  assert.deepEqual(stopped.progress, { completed: 2, total: 3 });
+  assert.deepEqual(await testerNext(token), stopped);
+  assert.equal(await db.pairAssignment.count({ where: { inviteId: fixture.invites[0].id } }), 2);
+  const summary = sessionSummary(await db.testSession.findUniqueOrThrow({ where: { id: fixture.session.id }, include: testingInclude }));
+  assert.equal(summary.ties, 1);
+  assert.equal(summary.valid, 1);
+  assert.equal(summary.abstained, 1);
+});

@@ -49,13 +49,13 @@ export function Tester({ token }: { token: string }) {
     finally { inFlight.current = false; setBusy(false); }
   }
 
-  async function send() {
-    if (inFlight.current || !selection || state?.status !== "pair") return;
+  async function send(choice: Choice | null = selection) {
+    if (inFlight.current || !choice || state?.status !== "pair") return;
     inFlight.current = true;
-    setBusy(true); setError(null);
+    setBusy(true); setError(null); setSelection(choice); setSent("");
     try {
       const response = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ assignmentId: state.pair.id, choice: selection }) });
+        body: JSON.stringify({ assignmentId: state.pair.id, choice }) });
       if (response.status === 404) throw new InvalidInvite();
       if (response.status === 409) {
         setState(await readPair(path)); setSelection(null); setSent("Pilihan sebelumnya sudah tercatat.");
@@ -64,7 +64,7 @@ export function Tester({ token }: { token: string }) {
       if (!response.ok) throw new Error("Respons belum dapat dikirim.");
       const next = await response.json() as BlindState;
       setState(next); setSelection(null);
-      setSent(next.status === "ineligible" ? "" : selection === "TIE" && next.status === "pair"
+      setSent(next.status === "ineligible" ? "" : choice === "TIE" && next.status === "pair"
         ? "Pilihan seri tersimpan. Silakan lanjutkan ke pasangan berikutnya." : "Respons Anda tersimpan.");
     } catch (error) {
       setError(error instanceof InvalidInvite ? failure(error) : { message: "Pengiriman belum terkonfirmasi. Anda bisa mencoba mengirim lagi." });
@@ -97,12 +97,12 @@ export function Tester({ token }: { token: string }) {
           </div>
           <div className="tester-options">
             <button type="button" className={selection === "TIE" ? "chosen" : ""} aria-pressed={selection === "TIE"} aria-describedby="tester-choice-help" onClick={()=>setSelection("TIE")}><Equal size={18}/> Seri</button>
-            <button type="button" className={selection === "ABSTAIN" ? "chosen" : ""} aria-pressed={selection === "ABSTAIN"} aria-describedby="tester-choice-help" onClick={()=>setSelection("ABSTAIN")}><CircleHelp size={18}/> Tidak bisa menilai</button>
+            <button type="button" className={selection === "ABSTAIN" ? "chosen" : ""} aria-pressed={selection === "ABSTAIN"} aria-describedby="tester-choice-help" onClick={()=>void send("ABSTAIN")}><CircleHelp size={18}/> Tidak bisa menilai</button>
           </div>
         </fieldset>
         <p className={"tester-choice-help "+(selection === "ABSTAIN" ? "notice" : "")} id="tester-choice-help">
-          {selection === "ABSTAIN" ? "Mengirim pilihan Tidak bisa menilai akan mengakhiri sesi pengujian Anda. Anda tidak dapat melanjutkan perbandingan pada undangan ini."
-            : "Pilih Seri jika kedua aroma sama-sama disukai. Anda tetap dapat melanjutkan pengujian. Pilih Tidak bisa menilai jika Anda tidak mampu menilai kedua sampel."}
+          {selection === "ABSTAIN" ? "Pilihan Tidak bisa menilai langsung mengakhiri sesi pengujian Anda. Jika pengiriman gagal, tekan Kirim dan akhiri sesi untuk mencoba lagi."
+            : "Pilih Seri jika kedua aroma sama-sama disukai. Anda tetap dapat melanjutkan pengujian. Memilih Tidak bisa menilai langsung mengakhiri sesi pengujian ini."}
         </p>
         <div className="tester-submit"><button className="btn primary wide tester-send" disabled={!selection || busy} onClick={()=>void send()}>{busy ? "Mengirim…" : selection === "ABSTAIN" ? "Kirim dan akhiri sesi" : "Kirim pilihan"}</button></div>
       </>}
