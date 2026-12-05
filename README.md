@@ -8,6 +8,36 @@ Brand Owner juga dapat membaca sinyal pasar dan menelusuri sumbernya melalui Mar
 Bassniff membantu Brand Owner dan Perfumer mengembangkan parfum dari brief aroma, kandidat formula, dan evaluasi sensorik sampai keputusan berdasarkan uji buta panelis. Dikembangkan oleh **WONG GABUT BEBAS**.
 
 
+## Tech stack
+
+| Lapisan | Teknologi | Kegunaan di Bassniff |
+| --- | --- | --- |
+| Runtime dan bahasa | Node.js 24, TypeScript 5.9.3, npm | Menjalankan aplikasi, worker, dan pengujian. |
+| Frontend | Next.js 16.5.0 (App Router), React 19.3.1, Tailwind CSS 4.3.5, Lucide React 0.562.0 | Antarmuka Brand Owner, Perfumer, dan Tester yang menyesuaikan ukuran layar. |
+| Backend dan validasi | Next.js Route Handlers, Zod 4.6.7 | Menangani API, memvalidasi input, dan memeriksa keluaran model sebelum disimpan. |
+| Database dan migrasi | PostgreSQL 16 untuk demo lokal, Prisma 6.19.3 | Menyimpan workspace, versi brief dan formula, respons panel, data pasar, serta draf Studio. |
+| Autentikasi | Better Auth 1.7.29 | Mengelola sesi akun. Backend Bassniff memeriksa peran, workspace, dan penugasan proyek pada operasi yang dilindungi. |
+| Penyusunan brief dan caption | Google Gemini API dengan model default `gemini-3.5-flash-lite` | Menyusun draf brief aroma dan caption berbahasa Indonesia. |
+| Optimasi formula dan uji panel | Gaussian Process, Expected Improvement, dan Bradley–Terry | Mengusulkan kandidat setelah tersedia evaluasi sensorik dan mengestimasi preferensi panel untuk saran alokasi. |
+| Visual produk | Cloudflare Workers AI dengan FLUX.2 [klein] 9B, Sharp 0.35.6 | Menghasilkan visual dari deskripsi atau referensi botol dan mengekspor JPEG 1080 × 1350. |
+| Sinyal pasar | GNews API, YouTube Data API v3, TikTok Social MCP opsional | Menyediakan artikel, metadata video ulasan, serta sinyal keyword dan hashtag sesuai akses sumber. |
+| Skrining awal dan publikasi | Subset aturan IFRA Category 4 dalam JSON, Instagram API with Instagram Login | Menyaring formula berdasarkan aturan yang dimuat dan menyediakan jalur publikasi Instagram melalui OAuth Meta. |
+| Pengujian dan kualitas kode | Node.js Test Runner, tsx 4.23.15, ESLint 9.39.5, TypeScript, Chromium | Memeriksa logika, regresi lintas peran, integrasi, tipe, build, dan alur browser lokal. |
+
+Versi paket mengikuti lockfile proyek. [package.json](https://github.com/Sethars/Bassniff/blob/main/package.json) · [package-lock.json](https://github.com/Sethars/Bassniff/blob/main/package-lock.json)
+
+## Mengapa tim menggunakan Codex?
+
+Tim menggunakan **Codex sebagai alat bantu pengembangan** karena satu perubahan Bassniff sering melibatkan antarmuka, pemeriksaan akses di server, database, dan pengujian. Codex membantu menelusuri hubungan antara bagian-bagian itu, menyiapkan perubahan yang bisa direview, dan menjalankan ulang alur terdampak. Dengan begitu, tim dapat mengaitkan setiap perubahan dengan cara verifikasinya.
+
+| Tahap | Penggunaan Codex dalam proyek |
+| --- | --- |
+| Memahami arsitektur | Menelusuri alur brief, formula, dan panel dari layar pengguna sampai route dan database. |
+| Implementasi dan perbaikan | Membantu menulis perubahan, menangani kegagalan provider, dan menjaga draf yang sudah tersimpan saat generasi ulang gagal. |
+| Verifikasi dan rilis | Membantu menjalankan lint, type check, tes, serta build. Menguji skenario di checkout atau database QA, lalu merangkum hasil dan batasan integrasi di README. |
+
+Tim menentukan kebutuhan, meninjau kode, dan menyetujui rilis berdasarkan hasil pengujian. Saat aplikasi berjalan, Gemini menangani pembuatan teks, Cloudflare Workers AI menghasilkan visual, dan modul di backend menjalankan optimasi formula serta analisis preferensi panel.
+
 ## Peran
 
 | Peran | Jalur dan kewenangan |
