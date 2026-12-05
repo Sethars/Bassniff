@@ -2,18 +2,6 @@
 
 Bassniff membantu Brand Owner dan Perfumer mengembangkan parfum dari brief aroma, kandidat formula, dan evaluasi sensorik sampai keputusan berdasarkan uji buta panelis. Dikembangkan oleh **WONG GABUT BEBAS**.
 
-## Pembaruan lengkap — 5 Desember 2026
-
-Rilis ini melanjutkan fondasi `62a6cfc` dengan:
-
-- Proyek, palet bahan, harga, stok, ukuran batch, dan penugasan Perfumer.
-- Draf brief Gemini atau aturan lokal, jawaban klarifikasi wajib, koreksi dan pemulihan versi, tinjauan Perfumer, serta persetujuan Owner.
-- Kandidat dan revisi formula; eksplorasi awal, Gaussian Process, dan Expected Improvement setelah tersedia evaluasi yang memadai.
-- Skrining awal IFRA Category 4 dengan versi aturan dan salinan perhitungan pada setiap pemeriksaan formula.
-- Undangan Tester, kode botol, urutan penyajian acak yang tersimpan, pilihan panelis, hasil Bradley–Terry, serta saran dan persetujuan alokasi adaptif.
-- Migrasi, seed sintetis, dan tes model, IFRA, akses, brief, serta pengujian buta.
-
-Pembaruan ini juga menyertakan landing page, Market Intelligence dengan grafik garis Tren Pasar, worker refresh, dan Instagram Studio untuk caption Gemini serta visual Cloudflare. Koneksi dan publikasi Instagram nyata tetap ditunda; ekspor gambar/caption dan Meta simulasi tersedia.
 
 ## Peran
 
