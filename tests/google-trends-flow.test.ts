@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { db } from "../src/lib/db";
+import { type Actor,HttpError } from "../src/lib/access";
+import { googleTrendsView,importGoogleTrends,previewGoogleTrends } from "../src/lib/google-trends";
+import { marketView } from "../src/lib/market-position";
+import { marketSources } from "../src/lib/market-data";
+import { refreshMarket } from "../src/lib/market-refresh";
+
+assert.match(new URL(process.env.DATABASE_URL!).pathname,/_qa(?:_|$)/);
+test("Workspace imports need Owner preview/confirmation; duplicates, periods, raw values, verified notes and retired history remain isolated",async t=>{
+  const a=await db.workspace.create({data:{name:"Trends QA",demo:true}}),b=await db.workspace.create({data:{name:"Trends other QA",demo:true}});
+  const actor:Actor={userId:"qa-trends-owner",name:"QA",workspaceId:a.id,workspaceName:a.name,demo:true,role:"OWNER"},other={...actor,workspaceId:b.id};
+  const legacy="history-trends-"+Date.now();
+  t.after(async()=>{await db.workspace.deleteMany({where:{id:{in:[a.id,b.id]}}});await db.marketObservation.deleteMany({where:{externalId:legacy}});await db.$disconnect();});
+  const csv='query,search interest,increase percent\n"jpg le male le parfum",90,"3.950%"\n"Jean Paul Gaultier Le Male Le Parfum",80,Breakout\n,20,5%\n"parfum tahan lama",,\n';
+  const form=(text=csv)=>{const f=new FormData();f.set("file",new File([text],"searched_with_top-searches_queries_ID_20261204-2007_20261205-2007.csv",{type:"text/csv"}));return f;};
+  const preview=await previewGoogleTrends(actor,form());assert.equal(preview.validCount,3);assert.equal(preview.invalidCount,1);
+  const metadata={seed:"parfum",region:"Indonesia",period:"24H",periodStart:"2026-12-04T13:07:00.000Z",periodEnd:"2026-12-05T13:07:00.000Z",listType:"TOP",sourceUrl:"https://trends.google.com/trends/explore?q=parfum&geo=ID",confirmed:true};
+  const body=(fields:object=metadata,text=csv)=>{const f=form(text);f.set("previewToken",preview.previewToken);f.set("metadata",JSON.stringify(fields));return f;};
+  await assert.rejects(importGoogleTrends(actor,form()),/preview/);await assert.rejects(importGoogleTrends(actor,body({...metadata,confirmed:false})));
+  await assert.rejects(importGoogleTrends(actor,body(metadata,csv+"tampered,1,1%")),/Preview/);
+  await assert.rejects(importGoogleTrends({...actor,role:"PERFUMER"},body()),(e:unknown)=>e instanceof HttpError&&e.status===403);
+  await assert.rejects(importGoogleTrends(other,body()),/Preview/);assert.equal(await db.project.count({where:{workspaceId:a.id}}),0);
+  const race=await Promise.all([importGoogleTrends(actor,body()),importGoogleTrends(actor,body())]);assert.equal(new Set(race.map(r=>r.import.id)).size,1);assert.equal(race.filter(r=>r.duplicate).length,1);
+  const saved=race[0].import;assert.equal(saved.validCount,3);assert.equal(saved.invalidCount,1);
+  await importGoogleTrends(actor,body({...metadata,period:"7D",periodStart:"2026-11-28T13:07:00.000Z"}));assert.equal(await db.googleTrendsImport.count({where:{workspaceId:a.id}}),2);
+  assert.equal((await googleTrendsView(other,new URLSearchParams())).imports.length,0);
+  await assert.rejects(googleTrendsView(other,new URLSearchParams({import:saved.id})),(e:unknown)=>e instanceof HttpError&&e.status===404);
+  const empty=await googleTrendsView(actor,new URLSearchParams({import:saved.id}));assert.equal(empty.notes.length,0);assert.equal(empty.selected!.rows[0].interestRaw,"90");assert.equal(empty.selected!.rows[0].changeRaw,"3.950%");
+  const project=await db.project.create({data:{workspaceId:a.id,name:"QA catalog",concept:"Aroma QA",segment:"QA",priorities:"QA",budget:22000,bottleGrams:30,batchGrams:120}});
+  await db.marketReference.create({data:{projectId:project.id,brand:"Jean Paul Gaultier",product:"Le Male Le Parfum",variant:"",family:"Amber",notes:["Vanila","Kapulaga"],notesVerified:true,price:null,currency:"IDR",volumeMl:null,channel:"Fixture",url:"https://catalog.invalid/jpg",recordedAt:new Date()}});
+  const view=await googleTrendsView(actor,new URLSearchParams({import:saved.id}));assert.equal(view.matching.productCount,1);assert.equal(view.matching.verifiedCount,1);assert.equal(view.notes.length,2);assert.ok(view.notes.every(n=>n.products.length===1));assert.equal(view.selected!.rows[0].products[0].url,"https://catalog.invalid/jpg");
+  await db.marketObservation.create({data:{mode:"DEMO",source:"TIKTOK",externalId:legacy,title:"Historical only",publisher:"Legacy",url:"https://history.invalid",fetchedAt:new Date(),expiresAt:new Date(0)}});
+  await refreshMarket("DEMO");assert.equal(await db.marketObservation.count({where:{externalId:legacy}}),1);
+  assert.deepEqual(marketSources,["GNEWS","YOUTUBE"]);const market=await marketView(actor,new URLSearchParams({mode:"DEMO"}));assert.equal(market.sources.length,2);assert.ok(!("tiktok" in market));
+});

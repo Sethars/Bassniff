@@ -1,19 +1,21 @@
+import type { MarketSource } from "@prisma/client";
 export const day = 86_400_000;
-export const marketSources = ["GNEWS", "YOUTUBE", "TIKTOK"] as const;
+export const marketSources = ["GNEWS", "YOUTUBE"] as const;
+export type ActiveMarketSource=typeof marketSources[number];
 export const perfumeQuery = "(parfum OR fragrance) AND (aroma OR ulasan OR rilis OR parfum)";
 export type Product = {
-  id: string; brand: string; name: string; variant: string; family: string; aliases?: string[];
+  id: string; brand: string; name: string; variant: string; family: string; aliases?: string[]; brandAliases?:string[];url?:string;
   notes: { name: string; url: string }[]; releasedAt?: string;
 };
 const notes = (url: string, names: string[]) => names.map(name => ({ name, url }));
 const hmns = "https://hmnsperfume.com/id/pages/catalog-hmns-2";
 export const liveProducts: Product[] = [
-  { id:"hmns-alpha", brand:"HMNS", name:"Alpha", aliases:["Alfa"], variant:"", family:"Woody",
+  { id:"hmns-alpha", brand:"HMNS",url:hmns, name:"Alpha", aliases:["Alfa"], variant:"", family:"Woody",
     notes:notes(hmns,["Sitrus","Rumput","Kayu cedar","Teh hijau"]) },
-  { id:"hmns-orgsm", brand:"HMNS", name:"ORGSM", aliases:["Orgasm"], variant:"", family:"Floral",
+  { id:"hmns-orgsm", brand:"HMNS",url:hmns, name:"ORGSM", aliases:["Orgasm"], variant:"", family:"Floral",
     notes:notes("https://hmnsperfume.com/products/orgsm",["Apel merah","Mawar","Melati","Peony","Amber","Vanila"]) },
-  { id:"hmns-melting", brand:"HMNS", name:"ORGSM", aliases:["Orgasm"], variant:"Melting Temptation", family:"", notes:[] },
-  { id:"hmns-farhampton", brand:"HMNS", name:"Farhampton", variant:"", family:"Fougère", notes:[] },
+  { id:"hmns-melting", brand:"HMNS",url:hmns, name:"ORGSM", aliases:["Orgasm"], variant:"Melting Temptation", family:"", notes:[] },
+  { id:"hmns-farhampton", brand:"HMNS",url:hmns, name:"Farhampton", variant:"", family:"Fougère", notes:[] },
 ];
 export function demoProducts(now: Date): Product[] {
   return [
@@ -34,7 +36,7 @@ export function matchedProducts(headline: string, products: Product[]) {
   const text = normalize(headline);
   // A name alone, or an unspecified variant, is not evidence.
   return products.filter(p => {
-    if (!contains(text, p.brand) || ![p.name, ...(p.aliases ?? [])].some(alias => contains(text, alias))) return false;
+    if (![p.brand,...(p.brandAliases??[])].some(brand=>contains(text,brand)) || ![p.name, ...(p.aliases ?? [])].some(alias => contains(text, alias))) return false;
     if (p.variant) return contains(text, p.variant);
     return !products.some(other => other !== p && productFamilyKey(other) === productFamilyKey(p) &&
       other.variant && contains(text, other.variant));
@@ -54,7 +56,7 @@ export function canonicalUrl(value: string) {
 }
 
 export type Observation = { externalId: string; title: string; url: string; publisher: string;
-  publishedAt: Date | null; fetchedAt: Date; metrics?: unknown; source: typeof marketSources[number] };
+  publishedAt: Date | null; fetchedAt: Date; metrics?: unknown; source: MarketSource };
 const time = (o: Observation) => o.publishedAt?.getTime() ?? -Infinity;
 
 export function dedupeArticles(rows: Observation[]) {
@@ -82,6 +84,14 @@ export function summarizeMarket(products: Product[], rows: Observation[], filter
     list.push(article);
     byProduct.set(p.id, list);
   }
+  const videos=[...new Map(rows.filter(row=>row.source==="YOUTUBE" && time(row)>=start && time(row)<=date)
+    .map(row=>[row.externalId,row])).values()];
+  // Video evidence is independent of whether a matching news article exists.
+  const videoProducts=products.flatMap(p=>{
+    if(filters.family && p.family!==filters.family) return [];
+    const evidence=videos.filter(row=>matchedProducts(row.title,products).some(product=>product.id===p.id)).sort((a,b)=>time(b)-time(a));
+    return evidence.length?[{...p,count:0,classification:null,articles:[] as Observation[],videos:evidence}]:[];
+  });
   const families = [...new Set(products.map(p=>p.family).filter(Boolean))].sort();
   const ranked = products.flatMap(p=>{
     const evidence = byProduct.get(p.id);
@@ -94,8 +104,7 @@ export function summarizeMarket(products: Product[], rows: Observation[], filter
       released<earlierStart && evidence.length>=2 && !previouslyDiscussed && (filters.coveredSince?.getTime() ?? Infinity)<=earlierStart
         ? "Kembali dibahas" : null;
     return [{ ...p, count:evidence.length, articles:evidence, classification,
-      videos:rows.filter(row=>row.source==="YOUTUBE" && time(row)>=start && time(row)<=date && matchedProducts(row.title, products).some(pr=>pr.id===p.id))
-        .sort((a,b)=>time(b)-time(a)) }];
+      videos:videoProducts.find(product=>product.id===p.id)?.videos??[] }];
   }).sort((a,b)=>b.count-a.count || a.name.localeCompare(b.name));
   const verified = ranked.filter(p=>p.notes.length>0);
   const counts = new Map<string,{ name:string; products:{ name:string; url:string }[] }>();
@@ -129,6 +138,18 @@ export function summarizeMarket(products: Product[], rows: Observation[], filter
     return { id: note.name, name: note.name, total: note.products.length,
       values: dates.map((_,index)=>products.filter(product=>product.values[index] > 0).length) };
   });
-  return { ranked, verifiedCount:verified.length, unverifiedCount:ranked.length-verified.length, publishers, families,
-    notes: sortedNotes, timeline: { dates, products: dailyProducts, notes: dailyNotes } };
+  const dailyVideos=videoProducts.map(product=>{
+    const daily=new Map<string,number>();
+    for(const video of product.videos){const key=dateKey(video.publishedAt!.getTime());daily.set(key,(daily.get(key)??0)+1);}
+    return {id:product.id,name:[product.brand,product.name,product.variant].filter(Boolean).join(" "),total:product.videos.length,
+      values:dates.map(date=>daily.get(date)??0)};
+  });
+  const eligible=products.filter(p=>!filters.family || p.family===filters.family);
+  const matches=(row:Observation)=>matchedProducts(row.title,products).some(p=>eligible.some(candidate=>candidate.id===p.id));
+  const sourceCounts=Object.fromEntries(marketSources.map(source=>{
+    const found=source==="GNEWS"?articles:videos;
+    return [source,{cached:rows.filter(row=>row.source===source).length,found:found.length,matched:found.filter(matches).length}];
+  })) as Record<typeof marketSources[number],{cached:number;found:number;matched:number}>;
+  return { ranked, videoProducts,sourceCounts,catalogSize:products.length,verifiedCount:verified.length, unverifiedCount:ranked.length-verified.length, publishers, families,
+    notes: sortedNotes, timeline: { dates, products: dailyProducts, notes: dailyNotes, videos:dailyVideos } };
 }

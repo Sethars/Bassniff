@@ -8,6 +8,7 @@ import { analyzePosition, marketMode, marketView, ownerProject, positionView, pr
 import { refreshMarket } from "@/lib/market-refresh";
 import { approveDraft, createDraft, generateDraftCaption, generateStudioImage, getDraftMedia, saveCaption, studioView, uploadStudioImage } from "@/lib/instagram-studio";
 import { connectDemoInstagram, connectInstagram, instagramSetup, publishInstagram, reconcileInstagram } from "@/lib/instagram-meta";
+import { googleTrendsView,importGoogleTrends,previewGoogleTrends } from "@/lib/google-trends";
 
 type Params = { params: Promise<{action:string}> };
 const noStore={ "Cache-Control":"no-store" };
@@ -26,6 +27,7 @@ export async function GET(request: Request, ctx: Params) {
     needOwner(user);
     switch((await ctx.params).action) {
       case "market": return response(await marketView(user,query));
+      case "trends": return response(await googleTrendsView(user,query));
       case "position": return response(await positionView(user,projectIdSchema.parse(query.get("project"))));
       case "studio": return response({...await studioView(user,projectIdSchema.parse(query.get("project")),query.get("formula")??undefined),...instagramSetup()});
       case "image": {
@@ -45,6 +47,10 @@ export async function POST(request: Request, ctx: Params) {
     const user=await actor(request.headers,query.get("workspace")??undefined);
     needOwner(user);
     const {action}=await ctx.params;
+    if(action==="trends-preview"||action==="trends-import") {
+      if(Number(request.headers.get("content-length"))>1_050_000)return invalid("CSV maksimal 1 MB.");
+      const form=await request.formData();return response(await (action==="trends-preview"?previewGoogleTrends(user,form):importGoogleTrends(user,form)));
+    }
     if(action==="studio-upload") {
       if(Number(request.headers.get("content-length"))>12_100_000) return invalid("Unggah maksimal 12 MB.");
       return response(await uploadStudioImage(user,projectIdSchema.parse(query.get("draft")),await request.formData()));

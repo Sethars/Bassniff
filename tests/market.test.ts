@@ -39,6 +39,25 @@ test("CSV referensi menampilkan error per baris dan menerima tanda kutip",()=>{
   assert.match(rows[2].issues.join(" "),/Tautan sumber/);
 });
 
+test("YouTube matches remain accessible without news and never inflate article or verified-note charts",()=>{
+  const video={...article("video1","Ulasan Studio Awan Gerimis Pagi EDP"),source:"YOUTUBE" as const,metrics:{views:"5123"}};
+  const result=summarizeMarket(demoProducts(now),[video,{...video}],{days:14,now});
+  assert.equal(result.ranked.length,0);assert.equal(result.notes.length,0);
+  assert.deepEqual(result.timeline.products,[]);assert.deepEqual(result.timeline.notes,[]);
+  assert.equal(result.videoProducts.length,1);assert.equal(result.videoProducts[0].videos.length,1);
+  assert.equal(result.timeline.videos.length,1);assert.equal(result.timeline.videos[0].total,1);
+  assert.equal(result.timeline.videos[0].values.reduce((sum,value)=>sum+value,0),1);
+  assert.deepEqual(result.videoProducts[0].videos[0].metrics,{views:"5123"});
+  assert.deepEqual(result.sourceCounts.YOUTUBE,{cached:2,found:1,matched:1});
+  assert.equal(summarizeMarket(demoProducts(now),[video],{days:14,now,family:"Floral"}).videoProducts.length,0);
+  const old={...video,publishedAt:new Date(now.getTime()-20*day)};
+  assert.equal(summarizeMarket(demoProducts(now),[old],{days:14,now}).videoProducts.length,0);
+  assert.equal(summarizeMarket(demoProducts(now),[old],{days:30,now}).videoProducts.length,1);
+  const unrelated=article("unrelated","Berita parfum tanpa nama produk yang dikenal");
+  const news=summarizeMarket(demoProducts(now),[unrelated],{days:14,now});
+  assert.equal(news.sourceCounts.GNEWS.found,1);assert.equal(news.sourceCounts.GNEWS.matched,0);assert.equal(news.ranked.length,0);
+});
+
 test("chart harian memakai tanggal WIB, artikel unik, dan produk unik per note",()=>{
   const products=demoProducts(now);
   const rows=[

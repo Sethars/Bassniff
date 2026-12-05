@@ -18,7 +18,8 @@ export function MarketLineChart({ title, dates, series, unit, choose }: {
     return ()=>observer.disconnect();
   },[]);
   const height = 270, left = 36, right = width - 16, top = 18, bottom = height - 40;
-  const maximum = Math.max(1,...series.flatMap(item=>item.values));
+  const displayedSeries=series.length?series:[{id:"__no_matches__",name:"Hasil cocok",total:0,values:dates.map(()=>0)}];
+  const maximum = Math.max(1,...displayedSeries.flatMap(item=>item.values));
   const step = Math.max(1,Math.ceil(maximum / 4));
   const ceiling = Math.ceil(maximum / step) * step;
   const ticks = Array.from({length: ceiling / step + 1},(_,index)=>index * step);
@@ -34,15 +35,15 @@ export function MarketLineChart({ title, dates, series, unit, choose }: {
           <text x={left - 8} y={y(tick) + 4} textAnchor="end">{tick}</text></g>)}
         {dates.map((date,index)=>labelIndices.has(index) && <text key={date} x={x(index)} y={bottom + 24}
           textAnchor={index === 0 ? "start" : index === dates.length - 1 ? "end" : "middle"}>{dateLabel(date)}</text>)}
-        {series.map((item,index)=><g key={item.id}>
-          <polyline points={item.values.map((value,i)=>`${x(i)},${y(value)}`).join(" ")} fill="none" stroke={colors[index % colors.length]} strokeWidth="2.5" strokeLinejoin="round"/>
+        {displayedSeries.map((item,index)=><g key={item.id}>
+          <polyline points={item.values.map((value,i)=>`${x(i)},${y(value)}`).join(" ")} fill="none" stroke={colors[index % colors.length]} strokeWidth="2.5" strokeLinejoin="round" strokeDasharray={series.length?undefined:"5 4"}/>
           {item.values.map((value,i)=><circle key={dates[i]} cx={x(i)} cy={y(value)} r="3.5" fill={colors[index % colors.length]} stroke="var(--paper)" strokeWidth="1">
             <title>{item.name} · {dateLabel(dates[i])} · {value} {unit.toLowerCase()}</title>
           </circle>)}
         </g>)}
       </svg>
     </div>
-    <figcaption>Tanggal publikasi (WIB) · Klik nama pada legenda untuk melihat sumber.</figcaption>
+    <figcaption>Tanggal publikasi (WIB) · {series.length?"Klik nama pada legenda untuk melihat sumber.":"Belum ada hasil cocok. Garis putus-putus menunjukkan nilai nol."}</figcaption>
     <div className="market-chart-legend">{series.map((item,index)=><button className="market-series-button" type="button" key={item.id}
       onClick={()=>choose(item.id)} aria-label={item.name + ": " + item.total + " " + unit.toLowerCase() + " selama periode ini. Lihat sumber"}>
       <span className="market-series-swatch" style={{background:colors[index % colors.length]}} aria-hidden="true"/>
@@ -50,8 +51,8 @@ export function MarketLineChart({ title, dates, series, unit, choose }: {
     </button>)}</div>
     <details className="market-chart-data"><summary>Lihat data harian</summary><div className="table-scroll"><table>
       <caption>{title} · {unit} per hari</caption>
-      <thead><tr><th scope="col">Tanggal (WIB)</th>{series.map(item=><th scope="col" key={item.id}>{item.name}</th>)}</tr></thead>
-      <tbody>{dates.map((date,index)=><tr key={date}><th scope="row">{dateLabel(date)}</th>{series.map(item=><td key={item.id}>{item.values[index]}</td>)}</tr>)}</tbody>
+      <thead><tr><th scope="col">Tanggal (WIB)</th>{displayedSeries.map(item=><th scope="col" key={item.id}>{item.name}</th>)}</tr></thead>
+      <tbody>{dates.map((date,index)=><tr key={date}><th scope="row">{dateLabel(date)}</th>{displayedSeries.map(item=><td key={item.id}>{item.values[index]}</td>)}</tr>)}</tbody>
     </table></div></details>
   </figure>;
 }

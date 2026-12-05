@@ -110,6 +110,7 @@ model Workspace {
   perfumerInvites PerfumerInvite[]
   instagramAccounts InstagramAccount[]
   instagramOAuth InstagramOAuthState[]
+  trendsImports GoogleTrendsImport[]
 
   @@map("workspaces")
 }
@@ -433,6 +434,32 @@ model AllocationRecommendation {
 enum MarketMode {
   LIVE
   DEMO
+}
+
+model GoogleTrendsImport {
+  id String @id @default(cuid())
+  workspaceId String
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  importedBy String
+  fileName String
+  fileHash String
+  contextHash String
+  seed String
+  region String
+  period String
+  periodStart DateTime
+  periodEnd DateTime
+  listType String
+  entryKind String
+  sourceUrl String
+  rows Json
+  invalidRows Json
+  validCount Int
+  invalidCount Int
+  importedAt DateTime @default(now())
+  @@unique([workspaceId, fileHash, contextHash])
+  @@index([workspaceId, listType, entryKind, importedAt])
+  @@map("google_trends_imports")
 }
 enum MarketSource {
   GNEWS

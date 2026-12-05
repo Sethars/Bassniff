@@ -35,7 +35,10 @@ async function json<T>(response:Response) {
 }
 const api=<T>(action:string,cookie:string,input?:object)=>request("/api/owner/"+action,cookie,input).then(json<T>);
 
-test("Refresh persisten: startup, lease paralel, interval, restart, kegagalan dan sumber tanpa key", { timeout:40000 },async()=>{
+test("Refresh persisten: startup, lease paralel, interval, restart, kegagalan dan sumber tanpa key", { timeout:40000 },async t=>{
+  const keys=["GNEWS_API_KEY","YOUTUBE_API_KEY"],prior=keys.map(key=>process.env[key]);
+  keys.forEach(key=>{process.env[key]="";});
+  t.after(()=>keys.forEach((key,i)=>{if(prior[i]===undefined)delete process.env[key];else process.env[key]=prior[i];}));
   const now=new Date();
   await db.marketRefresh.deleteMany({where:{mode:"LIVE"}});
   await db.marketObservation.deleteMany({where:{mode:"LIVE"}});
@@ -49,13 +52,13 @@ test("Refresh persisten: startup, lease paralel, interval, restart, kegagalan da
       url:"https://schedule.example/"+runAt.toISOString(),publishedAt:runAt,fetchedAt:runAt}];
   };
   const [a,b]=await Promise.all([refreshMarket("LIVE",{now,fetcher}),refreshMarket("LIVE",{now,fetcher})]);
-  assert.equal(calls,3);
-  assert.equal([...a,...b].filter(x=>x==="skipped").length,3);
+  assert.equal(calls,2);
+  assert.equal([...a,...b].filter(x=>x==="skipped").length,2);
   assert.equal(await db.marketObservation.count({where:{mode:"LIVE"}}),1);
   const row=await db.marketRefresh.findUniqueOrThrow({where:{mode_source:{mode:"LIVE",source:"GNEWS"}}});
   assert.ok(row.nextRunAt && row.lastSuccess);
-  assert.deepEqual(await refreshMarket("LIVE",{now:new Date(row.nextRunAt.getTime()-1),fetcher}),["skipped","skipped","skipped"]);
-  assert.equal(calls,3);
+  assert.deepEqual(await refreshMarket("LIVE",{now:new Date(row.nextRunAt.getTime()-1),fetcher}),["skipped","skipped"]);
+  assert.equal(calls,2);
   await refreshMarket("LIVE",{now:row.nextRunAt,fetcher});
   assert.equal(await db.marketObservation.count({where:{mode:"LIVE"}}),2);
   const later=new Date(row.nextRunAt.getTime()+day);

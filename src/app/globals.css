@@ -478,3 +478,15 @@ progress::-moz-progress-bar { background: #557e9e; border-radius: 8px; }
 .studio-connection summary,.studio-publish summary { cursor: pointer; }
 .studio-requirements { display: grid; gap: .55rem; margin: .7rem 0; padding: 0; list-style: none; }
 .studio-requirements li { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; font-size: .85rem; }
+.trends-section { min-width: 0; }
+.trends-section .table-scroll { max-width: 100%; }
+.trends-section .history-item summary { overflow-wrap: anywhere; min-width: 0; }
+.trends-section th[scope=row] { min-width: 11rem; white-space: normal; }
+.trends-notes { display: grid; gap: .8rem; }
+.trends-notes meter { display: block; width: 100%; margin-block: .3rem; }
+.trends-notes small { overflow-wrap: anywhere; }
+.trends-section .notice { display: block; overflow-wrap: anywhere; }
+@media(max-width:600px) {
+  .trends-section > .section-head { flex-direction: column; }
+  .trends-section > .section-head > .btn { width: 100%; justify-content: center; }
+}

@@ -12,7 +12,7 @@
     "db:up": "bash scripts/local-db.sh",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "node --env-file=.env --import tsx prisma/seed.ts",
-    "test": "node --import tsx --test tests/models.test.ts tests/ifra.test.ts tests/market.test.ts tests/studio-providers.test.ts tests/release-scope.test.ts",
+    "test": "node --import tsx --test tests/models.test.ts tests/ifra.test.ts tests/market.test.ts tests/market-providers.test.ts tests/google-trends.test.ts tests/studio-providers.test.ts tests/release-scope.test.ts",
     "ifra:import": "node --env-file=.env --import tsx prisma/import-ifra.ts",
     "test:brief": "node --env-file=.env --import tsx --test tests/brief-flow.test.ts",
     "test:tester": "node --env-file=.env --import tsx --test tests/tester-flow.test.ts",
@@ -21,7 +21,8 @@
     "market:worker": "node --env-file=.env --import tsx scripts/market-worker.ts",
     "test:studio": "node --env-file=.env --import tsx --test tests/market-studio-flow.test.ts",
     "test:studio:qa": "node --env-file=.env.studio-qa --import tsx --test --test-concurrency=1 tests/studio-flow.test.ts tests/studio-oauth.test.ts tests/market-studio-flow.test.ts",
-    "test:studio:live": "node --env-file=.env.studio-qa --import tsx --test tests/studio-live.test.ts"
+    "test:studio:live": "node --env-file=.env.studio-qa --import tsx --test tests/studio-live.test.ts",
+    "test:trends": "node --env-file=.env.studio-qa --import tsx --test --test-concurrency=1 tests/google-trends-flow.test.ts tests/market-refresh.test.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.0",

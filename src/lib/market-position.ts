@@ -1,11 +1,12 @@
 import { Prisma, type MarketMode } from "@prisma/client";
 import { z } from "zod";
-import { type Actor, HttpError, invalid, missing, projectsFor } from "./access";
+import { type Actor, HttpError, invalid, missing, needOwner, projectsFor } from "./access";
 import { db } from "./db";
 import { briefSchema } from "./models";
 import { activeDraftProvider, geminiJson } from "./brief-drafting";
 import { canonicalUrl, demoProducts, liveProducts, marketSources, productKey, summarizeMarket, type Product } from "./market-data";
 import { refreshInterval, sourceEnabled } from "./market-refresh";
+import { gnewsRetentionHours, marketSourceConfiguration, marketStatusLabel } from "./market-sources";
 
 export const projectIdSchema = z.string().min(1).max(100);
 const optional = (length:number) => z.string().trim().max(length).default("");
@@ -38,36 +39,46 @@ export function marketMode(actor: Actor, raw: string | null) : MarketMode {
   if (raw === "DEMO" && (!actor.demo || process.env.DEMO_MODE!=="true")) throw new HttpError(403,"Data simulasi hanya untuk workspace demo.");
   return raw==="DEMO" ? "DEMO" : "LIVE";
 }
-export async function marketView(actor: Actor, query: URLSearchParams) {
-  const mode=marketMode(actor,query.get("mode"));
-  const now=new Date();
-  const days=z.coerce.number().int().min(1).max(30).parse(query.get("days")??14);
-  const [raw, states, saved] = await Promise.all([
-    db.marketObservation.findMany({where:{mode,expiresAt:{gt:now}}}),
-    db.marketRefresh.findMany({where:{mode},select:{source:true,status:true,lastAttempt:true,lastSuccess:true,nextRunAt:true,detail:true,leaseUntil:true}}),
-    mode==="LIVE" ? db.marketReference.findMany({where:{project:{workspaceId:actor.workspaceId}},orderBy:{recordedAt:"desc"},take:600}) : [],
-  ]);
+export async function marketProducts(actor:Actor,mode:MarketMode,now=new Date()) {
+  needOwner(actor);
+  const saved=mode==="LIVE"?await db.marketReference.findMany({where:{project:{workspaceId:actor.workspaceId}},orderBy:{recordedAt:"desc"},take:600}):[];
   const pool = new Map((mode==="DEMO" ? demoProducts(now) : liveProducts).map(p=>[productKey(p),p]));
   for (const r of saved) {
     if (r.channel.toLowerCase()==="simulasi" || new URL(r.url).hostname.endsWith(".example")) continue;
-    const input: Product={id:r.id,brand:r.brand,name:r.product,variant:r.variant,family:r.family,
+    const input: Product={id:r.id,brand:r.brand,name:r.product,variant:r.variant,family:r.family,url:r.url,
       notes:r.notesVerified?r.notes.map(name=>({name,url:r.url})):[]};
     const key=productKey(input);
     const old=pool.get(key);
     if (!old || (!old.notes.length && input.notes.length)) pool.set(key,old ? {...old,notes:input.notes} : input);
   }
+  return [...pool.values()];
+}
+export async function marketView(actor: Actor, query: URLSearchParams) {
+  needOwner(actor);
+  const mode=marketMode(actor,query.get("mode"));
+  const now=new Date();
+  const days=z.coerce.number().int().min(1).max(30).parse(query.get("days")??14);
+  const [cached, states, products] = await Promise.all([
+    db.marketObservation.findMany({where:{mode,source:{in:[...marketSources]},expiresAt:{gt:now}}}),
+    db.marketRefresh.findMany({where:{mode,source:{in:[...marketSources]}},select:{source:true,status:true,lastAttempt:true,lastSuccess:true,nextRunAt:true,detail:true,leaseUntil:true}}),
+    marketProducts(actor,mode,now),
+  ]);
+  const retention=(gnewsRetentionHours()??720)*60*60*1000;
+  const raw=cached.filter(row=>mode!=="LIVE" || row.source!=="GNEWS" ||
+    (sourceEnabled("GNEWS",mode) && row.fetchedAt.getTime()>now.getTime()-retention));
   const firstArticle=raw.filter(r=>r.source==="GNEWS" && r.publishedAt).sort((a,b)=>a.publishedAt!.getTime()-b.publishedAt!.getTime())[0];
-  const results=summarizeMarket([...pool.values()],raw,{days,now,coveredSince:firstArticle?.publishedAt,
+  const results=summarizeMarket(products,raw,{days,now,coveredSince:firstArticle?.publishedAt,
     family:query.get("family")??undefined,publisher:query.get("publisher")??undefined});
   return { ...results, mode, days, market:"Indonesia", sources:marketSources.map(source=>{
     const row=states.find(s=>s.source===source);
-    const enabled=sourceEnabled(source,mode);
+    const config=marketSourceConfiguration(source,mode),enabled=config.enabled;
     const expiredLease=row?.status==="RUNNING" && row.leaseUntil && row.leaseUntil<=now;
+    const status=!enabled?"UNCONFIGURED":expiredLease?"ERROR":!row || row.status==="UNCONFIGURED"?"WAITING":row.status;
+    const detail=!enabled?config.detail:expiredLease?"Pekerjaan terhenti. Worker dapat mengambil alih.":row?.detail??null;
     return { source, enabled, lastAttempt:row?.lastAttempt??null, lastSuccess:row?.lastSuccess??null, nextRunAt:row?.nextRunAt??null,
-      detail:expiredLease?"Pekerjaan terhenti. Worker dapat mengambil alih.":row?.detail??null,
-      status:!enabled?"UNCONFIGURED":expiredLease?"ERROR":row?.status??"WAITING",
+      detail,notice:config.notice,status,label:marketStatusLabel(source,status,detail,results.sourceCounts[source].matched),counts:results.sourceCounts[source],
       stale:!!row?.lastSuccess && (row.lastSuccess.getTime() < now.getTime()-2*refreshInterval() || row.status==="ERROR" || row.status==="QUOTA") };
-  }), tiktok:raw.filter(row=>row.source==="TIKTOK") };
+  }) };
 }
 
 export const csvFields=["product","brand","variant","family","notes","price","currency","volumeMl","channel","url","recordedAt","notesVerified"] as const;

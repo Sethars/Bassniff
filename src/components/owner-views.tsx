@@ -24,6 +24,7 @@ export function ProjectEditor({ catalog, perfumers, busy, project, suggestion, s
     <div className="form-grid"><label>Konsumen sasaran<input name="segment" required defaultValue={project?.segment??suggestion?.segment} maxLength={250}/></label>
       <label>Prioritas produk<input name="priorities" required defaultValue={project?.priorities??(suggestion?"Uji kecocokan karakter aroma dan segmen":"")} maxLength={300}/></label></div>
     {suggestion && <label>Profil aroma usulan · tinjau sebelum menyimpan<input name="marketProfile" required maxLength={300} defaultValue={suggestion.profile}/></label>}
+    {suggestion&&!suggestion.profile.trim()&&<p className="notice">Belum ada notes katalog terverifikasi untuk ide ini. Tinjau dan isi karakter aroma usulan sebelum menyimpan proyek; data pencarian sendiri tidak memastikan komposisi atau notes parfum.</p>}
     <div className="form-grid three"><label>Batas biaya/botol (Rp)<input name="budget" type="number" step=".01" min=".01" required defaultValue={project?.budget ?? 22000}/></label>
       <label>Berat isi (g)<input name="bottle" type="number" required min="1" defaultValue={project?.bottleGrams ?? 30}/></label>
       <label>Ukuran batch (g)<input name="batch" type="number" required min="1" defaultValue={project?.batchGrams ?? 200}/></label></div>
