@@ -30,7 +30,9 @@ const generation = z.object({
 });
 const failure = z.object({ error: z.object({ details: z.array(z.object({ reason: z.string().optional() })).optional() }) });
 
-export class GeminiDraftError extends Error {}
+export class GeminiDraftError extends Error {
+  constructor(message: string, public code = "GEMINI_DRAFT_FAILED") { super(message); this.name = "GeminiDraftError"; }
+}
 
 export function activeDraftProvider(): "gemini" | "local" {
   return process.env.GEMINI_API_KEY?.trim() ? "gemini" : "local";
@@ -62,7 +64,7 @@ export async function draftBrief(source: BriefSource, mode: "auto" | "local" = "
 
 export async function geminiJson<T>(input: unknown, schema: z.ZodType<T>, jsonSchema: object, instruction: string) {
   const key = process.env.GEMINI_API_KEY?.trim();
-  if (!key) throw new GeminiDraftError("Gemini teks belum dikonfigurasi.");
+  if (!key) throw new GeminiDraftError("Gemini teks belum dikonfigurasi. Isi GEMINI_API_KEY atau pilih Buat draf lokal.", "GEMINI_NOT_CONFIGURED");
   const model = process.env.GEMINI_MODEL?.trim() || defaultModel;
   if (!modelIdPattern.test(model)) throw new GeminiDraftError("Nama model Gemini dalam konfigurasi tidak valid.");
 
@@ -85,7 +87,8 @@ export async function geminiJson<T>(input: unknown, schema: z.ZodType<T>, jsonSc
       : "Bassniff tidak dapat menghubungi Gemini. Periksa koneksi dan coba lagi.");
   }
 
-  if (!response.ok) throw new GeminiDraftError(await providerFailure(response));
+  if (!response.ok) throw new GeminiDraftError(await providerFailure(response),response.status===429?"GEMINI_QUOTA":
+    [401,403].includes(response.status)?"GEMINI_AUTH":response.status===404?"GEMINI_MODEL":response.status>=500?"GEMINI_TEMPORARY":"GEMINI_REQUEST_FAILED");
   try {
     const result = generation.parse(await response.json());
     const text = result.candidates[0].content.parts.filter(part => !part.thought).map(part => part.text ?? "").join("");
@@ -93,6 +96,6 @@ export async function geminiJson<T>(input: unknown, schema: z.ZodType<T>, jsonSc
     const effectiveModel = result.modelVersion && modelIdPattern.test(result.modelVersion) ? result.modelVersion : model;
     return { data, method: "Gemini Live · " + effectiveModel };
   } catch {
-    throw new GeminiDraftError("Gemini tidak mengembalikan draf yang lengkap dan sesuai format brief.");
+    throw new GeminiDraftError("Gemini tidak mengembalikan draf yang lengkap dan sesuai format yang diminta. Coba lagi atau gunakan draf lokal.","GEMINI_INVALID_RESPONSE");
   }
 }

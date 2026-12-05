@@ -60,7 +60,9 @@ test("Login dan cakupan peran serta workspace diperiksa juga pada URL/API langsu
   assert.equal((await request("/api/staff/data?project=demo-senja", external)).status, 404);
   const { catalog } = await json<{ catalog: unknown[] }>(await request("/api/staff/data?view=catalog", owner));
   assert.ok(catalog.length >= 1);
-  assert.equal((await request("/api/owner/market", owner)).status, 404);
+  assert.equal((await request("/api/owner/market", owner)).status, 200);
+  assert.equal((await request("/api/owner/market", perfumer)).status, 403);
+  assert.equal((await request("/staff?view=instagram", perfumer)).status, 404);
   assert.equal((await request("/api/tester/demo", owner)).status, 404);
   assert.equal((await request("/staff?view=projects", owner)).status, 200);
   assert.equal((await request("/api/auth/sign-out", owner, {})).status, 200);

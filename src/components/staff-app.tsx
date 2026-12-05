@@ -2,26 +2,29 @@
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
-import { Activity, Boxes, ChevronDown, FlaskConical, FolderKanban, LayoutDashboard, LogOut, PanelTop, Settings2, Sparkles, Plus, Check, AlertCircle } from "lucide-react";
+import { Activity, Boxes, ChevronDown, FlaskConical, FolderKanban, LayoutDashboard, LogOut, PanelTop, Settings2, Sparkles, Plus, Check, AlertCircle, BarChart3, Instagram } from "lucide-react";
 import { Brand } from "./brand";
 import { ActionFeedback, Modal, staffHref } from "./ui";
 import { Dashboard } from "./dashboard";
 import { Catalog, ProjectEditor, Projects, Settings } from "./owner-views";
 import { Research } from "./research";
 import { Testing } from "./testing-view";
+import { MarketIntelligence, type MarketIdea } from "./market-view";
+import { InstagramStudio, type StudioEntry } from "./instagram-view";
 import type { Action, StaffData } from "./staff-types";
 
 const menu = [
   ["overview", "Dashboard", LayoutDashboard], ["projects", "Proyek", FolderKanban], ["rd", "R&D", FlaskConical],
-  ["testing", "Pengujian", Activity], ["catalog", "Katalog bahan", Boxes], ["settings", "Pengaturan", Settings2],
+  ["testing", "Pengujian", Activity], ["market", "Market Intelligence", BarChart3], ["instagram", "Instagram Studio", Instagram], ["catalog", "Katalog bahan", Boxes], ["settings", "Pengaturan", Settings2],
 ] as const;
 
-export function StaffApp({ initial, view }: { initial: StaffData; view: string }) {
+export function StaffApp({ initial, view, studioEntry }: { initial: StaffData; view: string; studioEntry: StudioEntry }) {
   const router = useRouter();
   const [data, setData] = useState(initial);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [marketIdea, setMarketIdea] = useState<MarketIdea>();
   const mutation = useRef(false);
   const reloadVersion = useRef(0);
   const { user, project, projects } = data;
@@ -96,6 +99,8 @@ export function StaffApp({ initial, view }: { initial: StaffData; view: string }
   if (view === "projects") content = <Projects data={data} action={action} busy={busy} create={()=>setCreating(true)}/>;
   else if (view === "catalog") content = <Catalog catalog={data.catalog} action={action} busy={busy}/>;
   else if (view === "settings") content = <Settings workspace={user.workspaceName} perfumers={data.perfumers} action={action} busy={busy}/>;
+  else if (view === "market" && owner) content = <MarketIntelligence demo={user.demo} onIdea={idea=>{setMarketIdea(idea);setCreating(true);}}/>;
+  else if (view === "instagram" && owner) content = <InstagramStudio projectId={project?.id} projectName={project?.name} demo={user.demo} entry={studioEntry}/>;
   else if (!project) content = <section className="card empty"><PanelTop/>
     <h2>{owner ? "Mulai workspace Anda" : "Belum ada proyek"}</h2>
     <p>{owner ? data.catalog.length ? "Buat proyek untuk mulai menyusun brief aroma." : "Tambahkan bahan pertama ke katalog sebelum membuat proyek." : "Proyek akan tampil setelah Brand Owner menugaskan Anda."}</p>
@@ -124,15 +129,15 @@ export function StaffApp({ initial, view }: { initial: StaffData; view: string }
     </aside>
     <div className="workspace">
       <header className="topbar"><div className="breadcrumb"><span>Workspace</span><span className="slash">/</span><strong>{title}</strong></div>
-        <div className="top-actions">{projects.length > 0 && !["catalog","settings"].includes(view) && <label className="project-switch">
+        <div className="top-actions">{projects.length > 0 && !["catalog","settings","market"].includes(view) && <label className="project-switch">
           <FolderKanban size={16}/><select aria-label="Pilih proyek" value={current} onChange={e=>router.push(staffHref(view,e.target.value))}>
             {projects.map(p=><option value={p.id} key={p.id}>{p.name}</option>)}</select><ChevronDown size={15}/>
         </label>}</div>
       </header>
       <main className="main-content" id="workspace-content" tabIndex={-1}>{content}</main>
     </div>
-    {creating && <Modal title="Buat proyek baru" close={()=>{setCreating(false);}}><ProjectEditor catalog={data.catalog} perfumers={data.perfumers} busy={busy}
-      submit={async input=>{ const result = await action("project",input); if (typeof result?.id === "string") {setCreating(false);router.push(staffHref("rd",result.id));} }}/></Modal>}
+    {creating && <Modal title="Buat proyek baru" close={()=>{setCreating(false);setMarketIdea(undefined);}}><ProjectEditor suggestion={marketIdea} catalog={data.catalog} perfumers={data.perfumers} busy={busy}
+      submit={async input=>{ const result = await action("project",input); if (typeof result?.id === "string") {setCreating(false);setMarketIdea(undefined);router.push(staffHref("rd",result.id));} }}/></Modal>}
     {message && <div className={"toast " + (message.error ? "bad" : "")} role={message.error ? "alert" : "status"}>
       {message.error ? <AlertCircle size={19}/> : <Check size={19}/>}<span>{message.text}</span><button type="button" className="icon-btn" aria-label="Tutup pesan" onClick={()=>setMessage(null)}>×</button></div>}
     {busy && <span className="sr-only" role="status">Memproses perubahan…</span>}

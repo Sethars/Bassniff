@@ -11,3 +11,7 @@ test-results/
 *.key
 *.dump
 *.sqlite*
+
+# Optional publisher downloads; commit the source manifest, not the local archive.
+data/ifra/reference/*
+!data/ifra/reference/manifest.json

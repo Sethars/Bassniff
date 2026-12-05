@@ -1,0 +1,4 @@
+product,brand,variant,family,notes,price,currency,volumeMl,channel,url,recordedAt,notesVerified
+Gerimis Pagi,Studio Awan,EDP,Woody,Sitrus|Kayu cedar|Teh hijau,99000,IDR,30,Simulasi,https://studio-awan.example/katalog/gerimis,2026-12-03,true
+Cahaya Sore,Ruang Atsiri,Intense,Ambery,Amber|Kayu cedar|Vanila,159000,IDR,50,Simulasi,https://ruang-atsiri.example/katalog/cahaya,2026-12-04,true
+Dedeka,Arsip Aroma,EDP,Floral,,89000,IDR,25,Simulasi,https://arsip-aroma.example/katalog/dedeka,2026-12-04,false

@@ -1,9 +1,10 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { Beaker, Check, ClipboardList, FlaskConical, History, Info, RotateCcw, Sparkles } from "lucide-react";
 import { IfraBadge, IfraDetails, IfraProposalReport } from "./ifra-details";
 import { fit } from "./dashboard";
-import { PageHeading, field, Form, Modal, num, percent, rupiah } from "./ui";
+import { PageHeading, staffHref, field, Form, Modal, num, percent, rupiah } from "./ui";
 import type { Action, Formula, Project } from "./staff-types";
 import type { Brief } from "@/lib/models";
 import { hasBriefAnswers } from "@/lib/brief-answers";
@@ -170,6 +171,7 @@ export function Research({ project, owner, action, busy, draftProvider, activeIf
       </>}
       {formulaDialog.mode==="details" && <div className="actions">
         <button className="btn" disabled={!briefReady} onClick={()=>setFormulaDialog({id:selected.id,mode:"revise"})}>Revisi komposisi</button>
+        {owner && <Link className="btn tint" href={staffHref("instagram",project.id)+"&formula="+encodeURIComponent(selected.id)}>Buat Konten Instagram</Link>}
         {!owner && <button className="btn" disabled={!selected.mixedAt} onClick={()=>setFormulaDialog({id:selected.id,mode:"evaluate"})}>Isi evaluasi sensorik</button>}
         {owner && <button className="btn primary" disabled={busy || !canProceed(selected) || !selected.mixedAt || !selected.evaluations.length || project.finalId===selected.id}
           onClick={async()=>{if(await fromProject("final",{formulaId:selected.id},"Formula akhir ditetapkan.")) setFormulaDialog(null);}}>Tetapkan formula akhir</button>}

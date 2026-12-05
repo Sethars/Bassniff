@@ -7,7 +7,7 @@ import { allowIfraDemoReview, canContinueIfra, makeIfraScreen, type IfraBasis, t
 import { ifraRecord, loadIfraRules } from "./ifra-store";
 import { issuePerfumerInvite } from "./accounts";
 import { Actor, HttpError, invalid, missing, needOwner, projectsFor } from "./access";
-import { aromaLoss, assessFormula, briefSchema, briefSource, matchesBriefSource, proposeFormulas, type Palette } from "./models";
+import { aromaLoss, assessFormula, briefSchema, briefSource, draftLocalBrief, matchesBriefSource, proposeFormulas, type Palette } from "./models";
 import { lockSession, newToken, sameAllocationEvidence, sessionSummary, testingInclude, tokenHash } from "./testing";
 
 const text = (max: number) => z.string().trim().min(1).max(max);
@@ -176,14 +176,21 @@ export async function staffAction(user: Actor, action: string, payload: unknown)
       case "project-update": {
         needOwner(user);
         const { palette, perfumerId, ...input } = projectSchema.parse(payload);
-        if (!palette.length) return invalid("Tambahkan palet bahan.");
+        const { marketProfile } = z.object({marketProfile:text(300).optional()}).parse(payload);
+        if (!palette.length && !(action==="project" && marketProfile)) return invalid("Tambahkan palet bahan.");
         if (input.ifraBasis !== undefined) input.ifraDilutionBps = input.ifraDilutionBps ?? null;
         await validPalette(tx, user, palette);
         if (perfumerId) await validPerfumer(tx, user, perfumerId);
         if (action === "project") {
+          const seed = marketProfile ? draftLocalBrief(input.concept,input.segment,input.priorities).profile : undefined;
+          const names = marketProfile?.split(/[;,|]/).map(v=>v.trim().slice(0,40)).filter(Boolean) ?? [];
+          const attributes = seed ? [...new Map([...names.map(name=>({name,target:5,priority:2})),...seed.attributes]
+            .map(a=>[a.name.toLowerCase(),a])).values()].slice(0,8) : [];
           return tx.project.create({ data: { ...input, workspaceId: user.workspaceId,
-            palette: { createMany: { data: palette } },
+            ...(palette.length ? {palette:{createMany:{data:palette}}} : {}),
             ...(perfumerId ? {assignments:{create:{userId:perfumerId}}} : {}),
+            ...(seed ? {briefs:{create:{version:1,source:briefSource(input),method:"Ide pasar · perlu ditinjau",
+              profile:briefSchema.parse({...seed,attributes})}}} : {}),
           } });
         }
         const { projectId } = z.object({ projectId: id }).parse(payload);

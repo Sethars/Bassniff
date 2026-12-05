@@ -108,6 +108,8 @@ model Workspace {
   projects        Project[]
   materials       Material[]
   perfumerInvites PerfumerInvite[]
+  instagramAccounts InstagramAccount[]
+  instagramOAuth InstagramOAuthState[]
 
   @@map("workspaces")
 }
@@ -168,6 +170,9 @@ model Project {
   palette            ProjectMaterial[]
   formulas           FormulaVersion[]
   sessions           TestSession[]
+  marketReferences MarketReference[]
+  positioning MarketPosition[]
+  instagramDrafts InstagramDraft[]
 
   @@index([workspaceId])
   @@map("projects")
@@ -242,6 +247,7 @@ model FormulaVersion {
   ifraBasis       IfraBasis?
   ifraDilutionBps Int?
   ifraChecks      IfraScreening[]
+  instagramDrafts InstagramDraft[]
   mixedAt         DateTime?
   createdAt       DateTime            @default(now())
   ingredients     FormulaIngredient[]
@@ -422,4 +428,195 @@ model AllocationRecommendation {
 
   @@index([sessionId])
   @@map("allocation_recommendations")
+}
+
+enum MarketMode {
+  LIVE
+  DEMO
+}
+enum MarketSource {
+  GNEWS
+  YOUTUBE
+  TIKTOK
+}
+enum RefreshStatus {
+  RUNNING
+  READY
+  EMPTY
+  ERROR
+  QUOTA
+  UNCONFIGURED
+}
+
+model MarketRefresh {
+  mode MarketMode
+  source MarketSource
+  status RefreshStatus @default(UNCONFIGURED)
+  lease String?
+  leaseUntil DateTime?
+  lastAttempt DateTime?
+  lastSuccess DateTime?
+  nextRunAt DateTime?
+  detail String?
+  @@id([mode, source])
+  @@map("market_refresh")
+}
+
+model MarketObservation {
+  id String @id @default(cuid())
+  mode MarketMode
+  source MarketSource
+  externalId String
+  title String
+  url String
+  publisher String
+  publishedAt DateTime?
+  fetchedAt DateTime
+  expiresAt DateTime?
+  metrics Json?
+  @@unique([mode, source, externalId])
+  @@index([mode, source, publishedAt])
+  @@map("market_observations")
+}
+
+model MarketReference {
+  id String @id @default(cuid())
+  projectId String
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  product String
+  brand String
+  variant String
+  family String
+  notes String[]
+  price Decimal? @db.Decimal(14, 2)
+  currency String
+  volumeMl Decimal? @db.Decimal(9, 2)
+  channel String
+  url String
+  recordedAt DateTime
+  notesVerified Boolean @default(false)
+  selected Boolean @default(false)
+  @@index([projectId])
+  @@map("market_references")
+}
+
+model MarketPosition {
+  id String @id @default(cuid())
+  projectId String
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  findings Json
+  ideas Json
+  gaps String[]
+  evidence Json
+  method String
+  createdAt DateTime @default(now())
+  @@index([projectId, createdAt])
+  @@map("market_positions")
+}
+
+enum InstagramMode {
+  LIVE
+  DEMO
+}
+
+model InstagramAccount {
+  workspaceId String
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  mode InstagramMode
+  accountId String
+  username String
+  tokenCipher String?
+  expiresAt DateTime?
+  scopes String[]
+  @@id([workspaceId, mode])
+  @@map("instagram_accounts")
+}
+
+model InstagramOAuthState {
+  hash String @id
+  sessionHash String?
+  userId String
+  workspaceId String
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  projectId String?
+  expiresAt DateTime
+  @@index([expiresAt])
+  @@map("instagram_oauth_states")
+}
+
+enum InstagramImageStatus {
+  EMPTY
+  RUNNING
+  READY
+  ERROR
+}
+
+enum InstagramPublishStatus {
+  CREATING
+  SENDING
+  UNKNOWN
+  FAILED
+  PUBLISHED
+}
+
+enum InstagramCaptionStatus {
+  EMPTY
+  RUNNING
+  READY
+  ERROR
+}
+
+model InstagramDraft {
+  id String @id @default(cuid())
+  projectId String
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  formulaId String?
+  formula FormulaVersion? @relation(fields: [formulaId], references: [id], onDelete: SetNull)
+  mode InstagramMode
+  brief Json
+  context Json
+  positioning Json?
+  caption String
+  method String
+  captionStatus InstagramCaptionStatus @default(READY)
+  captionError String?
+  captionJob String?
+  captionStartedAt DateTime?
+  captionRevision Int @default(0)
+  imageStatus InstagramImageStatus @default(EMPTY)
+  imageError String?
+  imageErrorCode String?
+  imageProvider String?
+  imageJob String?
+  imageStartedAt DateTime?
+  imageRevision String?
+  imageKind String?
+  visual Bytes?
+  referencePhoto Bytes?
+  referenceOriginal Bytes?
+  referenceMimeType String?
+  approvedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  publications InstagramPublication[]
+  @@index([projectId, updatedAt])
+  @@map("instagram_drafts")
+}
+
+model InstagramPublication {
+  id String @id @default(cuid())
+  draftId String
+  draft InstagramDraft @relation(fields: [draftId], references: [id], onDelete: Cascade)
+  accountId String
+  revision String
+  status InstagramPublishStatus
+  containerId String?
+  postId String?
+  permalink String?
+  error String?
+  lastCheckedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([draftId, createdAt])
+  @@map("instagram_publications")
 }

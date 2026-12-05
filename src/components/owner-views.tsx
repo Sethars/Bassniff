@@ -3,10 +3,11 @@ import Link from "next/link";
 import { useState } from "react";
 import { Boxes, FlaskConical, FolderKanban, Plus, Search, Settings2, UserRound, UserRoundPlus } from "lucide-react";
 import { PageHeading, staffHref, field, Form, Modal, num, percent, rupiah } from "./ui";
+import type { MarketIdea } from "./market-view";
 import type { Action, Material, Project, StaffData } from "./staff-types";
 
-export function ProjectEditor({ catalog, perfumers, busy, project, submit }: {
-  catalog: Material[]; perfumers: StaffData["perfumers"]; project?: Project; busy: boolean; submit: (payload: object) => Promise<void>;
+export function ProjectEditor({ catalog, perfumers, busy, project, suggestion, submit }: {
+  catalog: Material[]; perfumers: StaffData["perfumers"]; project?: Project; suggestion?: MarketIdea; busy: boolean; submit: (payload: object) => Promise<void>;
 }) {
   const [basis, setBasis] = useState(project?.ifraBasis ?? "");
   const [chosen, setChosen] = useState<string[]>(project?.palette.map(p=>p.materialId) ?? []);
@@ -14,13 +15,15 @@ export function ProjectEditor({ catalog, perfumers, busy, project, submit }: {
     name: field(data,"name"), concept: field(data,"concept"), segment: field(data,"segment"), priorities: field(data,"priorities"),
     budget: num(data,"budget"), bottleGrams: num(data,"bottle"), batchGrams: num(data,"batch"),
     perfumerId: field(data,"perfumer") || undefined,
+    ...(suggestion ? {marketProfile:field(data,"marketProfile")} : {}),
     ifraBasis: basis || null, ifraDilutionBps: basis === "CONCENTRATE" && field(data,"ifraRatio") ? Math.round(num(data,"ifraRatio")*100) : null,
     palette: chosen.map(materialId=>({ materialId, maxBps: Math.round(num(data,"limit-"+materialId)*100) })),
   })}>
-    <label>Nama proyek<input name="name" required maxLength={100} defaultValue={project?.name} placeholder="Koleksi aroma harian"/></label>
-    <label>Konsep aroma<textarea name="concept" required maxLength={1000} rows={3} defaultValue={project?.concept} placeholder="Parfum segar dan bersih dengan nuansa kayu ringan"/></label>
-    <div className="form-grid"><label>Konsumen sasaran<input name="segment" required defaultValue={project?.segment} maxLength={250}/></label>
-      <label>Prioritas produk<input name="priorities" required defaultValue={project?.priorities} maxLength={300}/></label></div>
+    <label>Nama proyek<input name="name" required maxLength={100} defaultValue={project?.name??suggestion?.name} placeholder="Koleksi aroma harian"/></label>
+    <label>Konsep aroma<textarea name="concept" required maxLength={1000} rows={3} defaultValue={project?.concept??suggestion?.concept} placeholder="Parfum segar dan bersih dengan nuansa kayu ringan"/></label>
+    <div className="form-grid"><label>Konsumen sasaran<input name="segment" required defaultValue={project?.segment??suggestion?.segment} maxLength={250}/></label>
+      <label>Prioritas produk<input name="priorities" required defaultValue={project?.priorities??(suggestion?"Uji kecocokan karakter aroma dan segmen":"")} maxLength={300}/></label></div>
+    {suggestion && <label>Profil aroma usulan · tinjau sebelum menyimpan<input name="marketProfile" required maxLength={300} defaultValue={suggestion.profile}/></label>}
     <div className="form-grid three"><label>Batas biaya/botol (Rp)<input name="budget" type="number" step=".01" min=".01" required defaultValue={project?.budget ?? 22000}/></label>
       <label>Berat isi (g)<input name="bottle" type="number" required min="1" defaultValue={project?.bottleGrams ?? 30}/></label>
       <label>Ukuran batch (g)<input name="batch" type="number" required min="1" defaultValue={project?.batchGrams ?? 200}/></label></div>
@@ -33,13 +36,13 @@ export function ProjectEditor({ catalog, perfumers, busy, project, submit }: {
     </div>
     {!project && <label>Perfumer<select name="perfumer"><option value="">Tugaskan nanti</option>{perfumers.map(({user})=><option value={user.id} key={user.id}>{user.name}</option>)}</select></label>}
     <fieldset className="palette-picker"><legend>Palet bahan yang diizinkan</legend>
-      {!catalog.length && <p>Tambahkan bahan di katalog sebelum membuat proyek.</p>}
+      {!catalog.length && <p>{suggestion?"Palet dapat ditambahkan kemudian untuk mengusulkan formula.":"Tambahkan bahan di katalog sebelum membuat proyek."}</p>}
       {catalog.map(m=><div key={m.id} className="palette-item">
         <label><input type="checkbox" checked={chosen.includes(m.id)} onChange={e=>setChosen(e.target.checked ? [...chosen,m.id] : chosen.filter(x=>x!==m.id))}/><span>{m.name}<small>{rupiah(m.pricePerKg)}/kg · {m.stockGrams} g tersedia</small></span></label>
         {chosen.includes(m.id) && <label className="limit">Batas %<input aria-label={"Batas "+m.name} type="number" name={"limit-"+m.id} min=".01" max={m.maxBps/100} step=".01" required defaultValue={(project?.palette.find(p=>p.materialId===m.id)?.maxBps ?? m.maxBps)/100}/></label>}
       </div>)}
     </fieldset>
-    <button className="btn primary" disabled={busy || !chosen.length}>{project ? "Simpan proyek" : "Buat proyek"}</button>
+    <button className="btn primary" disabled={busy || (!chosen.length && !suggestion)}>{project ? "Simpan proyek" : "Buat proyek"}</button>
   </Form>;
 }
 

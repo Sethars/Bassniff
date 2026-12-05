@@ -436,11 +436,45 @@ progress::-moz-progress-bar { background: #557e9e; border-radius: 8px; }
 .ifra-history label { flex: 1 1 200px; }
 .pill.negative { color: #8b2c24; background: #fceeea; border-color: #e5bcb3; }
 
-
-.foundation-home { min-height: 100dvh; display: flex; flex-direction: column; background: radial-gradient(ellipse at 90% 15%, #dce8f0, transparent 52%), #f2e8dd; }
-.foundation-header, .foundation-hero, .foundation-home footer { width: min(100% - 2.5rem, 1080px); margin-inline: auto; }
-.foundation-header { display: flex; align-items: center; justify-content: space-between; min-height: 82px; gap: .75rem; }
-.foundation-hero { flex: 1; display: grid; align-content: center; justify-items: start; gap: .95rem; padding-block: 3.75rem; }
-.foundation-hero h1 { font-size: clamp(2.85rem, 7vw, 6rem); max-width: 13ch; text-wrap: balance; }
-.foundation-hero p { max-width: 48ch; }
-.foundation-home footer { padding-block: 1.25rem; font-size: .8rem; font-weight: 700; letter-spacing: .08em; }
+/* Market Intelligence and Instagram Studio share the workspace card/grid styles. */
+.market-filters { margin-block: .8rem; }
+.market-meta { margin-block: .5rem; }
+.market-statuses, .market-evidence { list-style: none; margin: .5rem 0; padding: 0; display: grid; gap: .55rem; }
+.market-statuses { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
+.market-statuses li { border: 1px solid var(--line); border-radius: .65rem; background: var(--paper); padding: .65rem; }
+.market-statuses small, .market-evidence small, .market-reference small { display: block; overflow-wrap: anywhere; }
+.market-chart-layout { display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; }
+.market-chart-layout > section { min-width: 0; }
+.market-line-chart { margin: 0; min-width: 0; }
+.market-chart-unit { font-size: .8rem; color: var(--muted); }
+.market-chart-canvas { width: 100%; min-width: 0; }
+.market-chart-canvas svg { display: block; overflow: visible; }
+.market-chart-canvas text { fill: var(--muted); font-size: 12px; }
+.market-chart-grid { stroke: var(--line); stroke-dasharray: 3 4; }
+.market-line-chart figcaption { color: var(--muted); font-size: .75rem; margin: .2rem 0 .7rem; }
+.market-chart-legend { display: grid; gap: .25rem; }
+.market-series-button { display: grid; grid-template-columns: .8rem minmax(0,1fr) auto; align-items: center; gap: .45rem; width: 100%; min-height: 44px; padding: .45rem; border-radius: .45rem; text-align: left; font-size: .81rem; }
+.market-series-button:hover { background: var(--blue); }
+.market-series-button > span:nth-child(2) { overflow-wrap: anywhere; }
+.market-series-button strong { font-size: .75rem; white-space: nowrap; }
+.market-series-swatch { height: 3px; width: .8rem; border-radius: 3px; }
+.market-chart-data { margin-top: .75rem; padding-top: .65rem; border-top: 1px solid var(--line); font-size: .8rem; }
+.market-chart-data summary { cursor: pointer; }
+.market-chart-data caption { padding-block: .6rem; text-align: left; }
+@media(min-width:1200px) { .market-chart-layout { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+.market-selection,.form-stack label.market-selection { display: flex; grid-template-columns: none; align-items: flex-start; gap: .5rem; cursor: pointer; }
+.market-selection input { width: 1rem; min-height: 1rem; flex: 0 0 1rem; margin-top: .16rem; }
+.studio-split { display: grid; gap: 1rem; grid-template-columns: minmax(0, .92fr) minmax(0, 1.15fr); align-items: start; }
+.studio-preview, .studio-placeholder { width: min(100%, 28rem); aspect-ratio: 4 / 5; margin-inline: auto; border: 1px solid var(--line); border-radius: .85rem; }
+.studio-preview { height: auto; object-fit: cover; }
+.studio-placeholder { display: grid; place-content: center; justify-items: center; gap: .55rem; padding: 1rem; text-align: center; background: #f3ece3; color: var(--muted); }
+.studio-brief { margin: .7rem 0; display: grid; gap: .5rem; }
+.studio-brief dt { font-size: .78rem; font-weight: 700; color: var(--blue-text); }
+.studio-brief dd { margin: 0; }
+.studio-publish { display: grid; gap: .6rem; }
+@media(max-width: 920px) { .studio-split { grid-template-columns: minmax(0, 1fr); } }
+.studio-publish .notice { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.studio-replace { display: grid; gap: .6rem; }
+.studio-connection summary,.studio-publish summary { cursor: pointer; }
+.studio-requirements { display: grid; gap: .55rem; margin: .7rem 0; padding: 0; list-style: none; }
+.studio-requirements li { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; font-size: .85rem; }

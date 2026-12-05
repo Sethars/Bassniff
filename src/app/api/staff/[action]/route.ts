@@ -10,8 +10,8 @@ export async function GET(request: Request, { params }: Context) {
     const query = new URL(request.url).searchParams;
     const user = await actor(request.headers, query.get("workspace") ?? undefined);
     const view = query.get("view");
-    if (view && !["overview", "projects", "rd", "testing", "catalog", "settings"].includes(view)) return invalid("Tampilan belum tersedia.");
-    if (["catalog", "settings", "overview"].includes(query.get("view") ?? "")) needOwner(user);
+    if (view && !["overview", "projects", "rd", "testing", "market", "instagram", "catalog", "settings"].includes(view)) return invalid("Tampilan belum tersedia.");
+    if (["catalog", "settings", "overview", "market", "instagram"].includes(view ?? "")) needOwner(user);
     if ((await params).action !== "data") return missing();
     return NextResponse.json(await staffData(user, query.get("project") ?? undefined), { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return apiError(error); }

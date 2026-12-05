@@ -4,20 +4,24 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev --hostname 127.0.0.1 --port 3100",
+    "dev": "next dev --hostname 127.0.0.1 --port 3101",
     "build": "next build",
-    "start": "next start --hostname 127.0.0.1 --port 3100",
+    "start": "next start --hostname 127.0.0.1 --port 3101",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "db:up": "bash scripts/local-db.sh",
     "db:migrate": "prisma migrate deploy",
     "db:seed": "node --env-file=.env --import tsx prisma/seed.ts",
-    "test": "node --import tsx --test tests/models.test.ts tests/ifra.test.ts tests/release-scope.test.ts",
+    "test": "node --import tsx --test tests/models.test.ts tests/ifra.test.ts tests/market.test.ts tests/studio-providers.test.ts tests/release-scope.test.ts",
     "ifra:import": "node --env-file=.env --import tsx prisma/import-ifra.ts",
     "test:brief": "node --env-file=.env --import tsx --test tests/brief-flow.test.ts",
     "test:tester": "node --env-file=.env --import tsx --test tests/tester-flow.test.ts",
     "test:foundation": "node --env-file=.env --import tsx --test tests/foundation.test.ts",
-    "test:e2e": "node --env-file=.env --import tsx --test tests/flow.test.ts"
+    "test:e2e": "node --env-file=.env --import tsx --test tests/flow.test.ts",
+    "market:worker": "node --env-file=.env --import tsx scripts/market-worker.ts",
+    "test:studio": "node --env-file=.env --import tsx --test tests/market-studio-flow.test.ts",
+    "test:studio:qa": "node --env-file=.env.studio-qa --import tsx --test --test-concurrency=1 tests/studio-flow.test.ts tests/studio-oauth.test.ts tests/market-studio-flow.test.ts",
+    "test:studio:live": "node --env-file=.env.studio-qa --import tsx --test tests/studio-live.test.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.0",
@@ -26,7 +30,8 @@
     "next": "^16.1.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "zod": "^4.2.0"
+    "zod": "^4.2.0",
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "@emnapi/wasi-threads": "1.2.3",
