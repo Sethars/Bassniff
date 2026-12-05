@@ -1,5 +1,10 @@
 # Bassniff
 
+Apa itu Bassniff?
+Bassniff membantu Brand Owner dan Perfumer mengembangkan parfum dari brief aroma, kandidat formula, dan evaluasi sensorik sampai keputusan berdasarkan uji buta panelis. Dikembangkan oleh WONG GABUT BEBAS.
+Bassniff adalah platform R&D parfum berbasis web untuk merek parfum lokal dan perfumer. Brand Owner menetapkan konsep dan prioritas produk, Perfumer merancang serta menilai kandidat formula, dan Tester membandingkan sampel melalui tautan uji buta. Tim dapat menelusuri versi brief, formula, hasil skrining awal IFRA, dan respons panel sebelum Brand Owner memilih formula akhir.
+Brand Owner juga dapat membaca sinyal pasar dan menelusuri sumbernya melalui Market Intelligence, lalu menggunakan Instagram Studio untuk membuat draf caption berbahasa Indonesia dan visual produk. Ketersediaan data live dan publikasi mengikuti konfigurasi masing-masing layanan, sebagaimana dijelaskan pada bagian integrasi.
+
 Bassniff membantu Brand Owner dan Perfumer mengembangkan parfum dari brief aroma, kandidat formula, dan evaluasi sensorik sampai keputusan berdasarkan uji buta panelis. Dikembangkan oleh **WONG GABUT BEBAS**.
 
 
