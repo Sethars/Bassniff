@@ -206,7 +206,7 @@ function DraftEditor({draft,studio,connection,reload,onDraft,creating}:{draft:Dr
         <div className="actions spaced"><button className="btn" disabled={imageBusy||locked||(draft.mode==="LIVE"&&!studio.liveImageEnabled)} onClick={()=>void update("image","studio-image",{},"Gambar tersimpan.")}>
           <RefreshCw size={16}/>{imageBusy?"Membuat gambar…":draft.imageRevision?"Buat ulang gambar":"Buat gambar"}</button>
           {draft.imageRevision&&<a className="btn tint" href={imageUrl(draft,true)} download><Download size={16}/> Unduh gambar</a>}</div>
-        {!locked&&<div className="form-stack spaced"><label>Pilih foto referensi<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setUpload(e.target.files?.[0])}/><small>Maksimal {studio.uploadLimitBytes/1_000_000} MB.</small></label>
+        {!locked&&<div className="form-stack spaced"><label>Pilih foto referensi<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setUpload(e.target.files?.[0])}/></label><small>Maksimal {studio.uploadLimitBytes/1_000_000} MB.</small>
           <div className="actions"><button className="btn" disabled={imageBusy||!upload} onClick={()=>void sendImage("visual")}>Unggah gambar</button>
             <button className="btn" disabled={imageBusy||!upload} onClick={()=>void sendImage("reference")}>Jadikan foto referensi</button>
             {draft.mode==="DEMO"&&<button className="btn" disabled={imageBusy} onClick={()=>void update("image","studio-image",{simulateFailure:true},"Simulasi selesai.")}>Simulasikan gagal gambar</button>}</div>
