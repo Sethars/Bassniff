@@ -22,6 +22,8 @@ node --env-file=.env.deploy --import tsx prisma/import-ifra.ts
 node --env-file=.env.deploy --import tsx prisma/seed.ts
 ```
 
+Migrasi `20261206000009_supabase_private_tables` mengaktifkan RLS dan mencabut akses tabel Bassniff dari role Data API `anon`/`authenticated`. Login memakai Better Auth melalui backend Prisma; tidak ada akses tabel langsung dari browser. Koneksi server harus memakai pemilik tabel atau role `BYPASSRLS`, seperti koneksi postgres pooler yang disediakan proyek ini.
+
 Tidak ada `migrate reset`. Ruleset rilis adalah `IFRA-51-CAT4-r1`; data pemasok yang belum lengkap tetap REVIEW. Seed tidak membawa database, foto, respons panel, atau token undangan lokal. Buat undangan Tester baru dari website publik. Google Trends diimpor melalui UI memakai CSV asli dan metadata sumber yang telah dikonfirmasi; hasil impor dibatasi workspace.
 
 ## Vercel

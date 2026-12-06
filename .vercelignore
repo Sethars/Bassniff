@@ -5,3 +5,4 @@ node_modules
 .git
 test-results
 data/ifra/reference
+supabase/.temp

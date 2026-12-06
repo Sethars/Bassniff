@@ -19,3 +19,6 @@ data/ifra/reference/*
 # Local Vercel project link and deployment artifacts
 .vercel/
 .vercel
+
+# Supabase CLI link metadata belongs to this machine.
+supabase/.temp/
