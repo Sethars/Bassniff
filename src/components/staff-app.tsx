@@ -2,7 +2,7 @@
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useRef, useState, type ReactNode } from "react";
-import { Activity, Boxes, ChevronDown, FlaskConical, FolderKanban, LayoutDashboard, LogOut, PanelTop, Settings2, Sparkles, Plus, Check, AlertCircle, BarChart3, Instagram } from "lucide-react";
+import { Activity, Boxes, ChevronDown, FlaskConical, FolderKanban, LayoutDashboard, LogOut, PanelTop, Settings2, Plus, Check, AlertCircle, BarChart3, Instagram } from "lucide-react";
 import { Brand } from "./brand";
 import { ActionFeedback, Modal, staffHref } from "./ui";
 import { Dashboard } from "./dashboard";
@@ -123,7 +123,6 @@ export function StaffApp({ initial, view, studioEntry }: { initial: StaffData; v
       <nav aria-label="Workspace">{menu.filter(([key])=>owner || key === "rd" || key === "testing").map(([key,label,Icon]) =>
         <Link className={view===key ? "active" : ""} aria-current={view===key ? "page" : undefined} key={key} href={staffHref(key,current)}><Icon size={19}/>{label}</Link>)}</nav>
       <div className="side-bottom">
-        <div className="team"><span className="team-mark"><Sparkles size={15}/></span><span>WONG GABUT BEBAS</span></div>
         <div className="profile"><span className="avatar">{initials}</span><div><strong>{user.name}</strong><small>{role}</small></div><button type="button" className="icon-btn" onClick={signOut} disabled={busy} title="Keluar" aria-label="Keluar"><LogOut size={17}/></button></div>
       </div>
     </aside>

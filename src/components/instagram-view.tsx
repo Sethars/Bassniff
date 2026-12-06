@@ -25,7 +25,6 @@ type Studio={
   imageConfiguration:{configured:boolean;missing:string[];invalidAccount:boolean};
   liveImageEnabled:boolean;liveMediaConfigured:boolean;livePublishEnabled:boolean;oauthConfigured:boolean;requirements:{label:string;ready:boolean}[];
 };
-const attempts:Record<string,string>={CREATING:"Menyiapkan container",SENDING:"Mengirim",UNKNOWN:"Status publikasi belum diketahui",FAILED:"Gagal",PUBLISHED:"Diterbitkan"};
 function imageUrl(draft:Draft,download=false) {
   return "/api/owner/image?"+new URLSearchParams({draft:draft.id,v:draft.imageRevision??"",...(download?{download:"1"}:{})});
 }
@@ -46,7 +45,6 @@ function StudioProject({projectId,projectName,demo,entry}:{projectId:string;proj
   const creating=useRef(false);
   const data=resource.data;
   const draft=data?.drafts.find(d=>d.id===selected)??data?.drafts[0];
-  const connection=data?.accounts.find(a=>a.mode===(draft?.mode??mode));
   const position=data?.positions.find(p=>p.id===entry.position);
   const idea=position?.ideas[Number(entry.idea??0)];
   function updateDraft(update:Partial<Draft>&{id:string}) {
@@ -70,13 +68,6 @@ function StudioProject({projectId,projectName,demo,entry}:{projectId:string;proj
       setNotice(saved.captionError?"Brief tersimpan. Periksa masalah caption dan pilih coba lagi atau Buat draf lokal.":"Caption tersimpan. Selanjutnya, buat atau unggah gambar secara terpisah.");
     } catch(err) {setError((saved?"Draf sudah tersimpan. ":"")+ownerError(err));}
     finally {resource.reload();creating.current=false;setBusy(false);}
-  }
-  async function connect(sim:boolean) {
-    setBusy(true);setError("");setNotice("");
-    try {
-      if(sim) {await ownerApi("instagram-demo",{});setNotice("Akun simulasi terhubung.");resource.reload();}
-      else {const result=await ownerApi<{url:string}>("instagram-connect",{projectId});window.location.assign(result.url);}
-    } catch(err){setError(ownerError(err));}finally{setBusy(false);}
   }
   return <>
     <PageHeading eyebrow="KONTEN BRAND" title="Instagram Studio" subtitle={projectName}>
@@ -114,28 +105,16 @@ function StudioProject({projectId,projectName,demo,entry}:{projectId:string;proj
     {data && draft && <section className="spaced">
       {data.drafts.length>1 && <label className="form-label">Draf tersimpan<select value={draft.id} onChange={e=>setSelected(e.target.value)}>
         {data.drafts.map(value=><option key={value.id} value={value.id}>{value.brief.name} · {value.mode==="DEMO"?"simulasi":"live"} · {new Date(value.updatedAt).toLocaleString("id-ID")}</option>)}</select></label>}
-      <DraftEditor key={draft.id} draft={draft} studio={data} connection={connection} reload={resource.reload} onDraft={updateDraft} creating={busy}/>
+      <DraftEditor key={draft.id} draft={draft} studio={data} reload={resource.reload} onDraft={updateDraft} creating={busy}/>
     </section>}
-    <details className="card section spaced studio-connection">
-      <summary><strong>Pengaturan dan publikasi Instagram</strong> · opsional, dapat disiapkan nanti</summary>
-      <div className="section-head spaced"><div><h2>Akun tujuan</h2><p>{connection?"@"+connection.username+" · "+(connection.mode==="DEMO"?"Akun simulasi":connection.expired?"Token kedaluwarsa":"Akun profesional"):"Belum ada akun Instagram yang terhubung."}</p></div>
-        <div className="actions">{demo && <button className="btn" disabled={busy} onClick={()=>void connect(true)}>Hubungkan simulasi</button>}
-          <button className="btn tint" disabled={busy||!data?.oauthConfigured} onClick={()=>void connect(false)}>Hubungkan Instagram</button></div></div>
-      <ul className="studio-requirements">{data?.requirements.map(item=><li key={item.label}><span className={"pill "+(item.ready?"positive":"warning")}>{item.ready?"Siap":"Belum siap"}</span>{item.label}</li>)}
-        <li><span className={"pill "+(data?.liveMediaConfigured?"positive":"warning")}>{data?.liveMediaConfigured?"Dikonfigurasi":"Belum siap"}</span>URL media JPEG HTTPS publik sementara</li></ul>
-      <p className="muted">Selagi koneksi dan media publik belum siap, gunakan Unduh gambar + Salin caption. Publikasi live tetap dinonaktifkan pada konfigurasi lokal.</p>
-      {entry.connection==="error" && <p role="alert" className="error">Instagram belum terhubung. Periksa konfigurasi OAuth dan gunakan sesi Owner yang memulai koneksi.</p>}
-      {entry.connection==="success" && <p role="status" className="muted">Akun Instagram profesional terhubung.</p>}
-    </details>
   </>;
 }
 
 type Group="caption"|"image"|"publish";
-function DraftEditor({draft,studio,connection,reload,onDraft,creating}:{draft:Draft;studio:Studio;connection:Studio["accounts"][number]|undefined;reload:()=>void;onDraft:(draft:Partial<Draft>&{id:string})=>void;creating:boolean}) {
+function DraftEditor({draft,studio,reload,onDraft,creating}:{draft:Draft;studio:Studio;reload:()=>void;onDraft:(draft:Partial<Draft>&{id:string})=>void;creating:boolean}) {
   const [edit,setEdit]=useState<{text:string;original:string;revision:number}|null>(null);
   const [editing,setEditing]=useState(false);
   const [replace,setReplace]=useState<"gemini"|"local"|null>(null);
-  const [scenario,setScenario]=useState("success");
   const [pending,setPending]=useState<Group[]>([]);
   const inFlight=useRef(new Set<Group>());
   const [feedback,setFeedback]=useState<{error:boolean;text:string}>();
@@ -145,10 +124,6 @@ function DraftEditor({draft,studio,connection,reload,onDraft,creating}:{draft:Dr
   const caption=dirty?edit!.text:draft.caption;
   const captionBusy=creating||pending.includes("caption")||draft.captionStatus==="RUNNING";
   const imageBusy=creating||pending.includes("image")||draft.imageStatus==="RUNNING";
-  const busy=creating||pending.length>0||captionBusy||imageBusy;
-  const ready=draft.imageStatus==="READY"&&!!draft.imageRevision;
-  const rights=!!connection&&["instagram_business_basic","instagram_business_content_publish"].every(scope=>connection.scopes.includes(scope))&&
-    (connection.mode==="DEMO"||!!(connection.expiresAt&&!connection.expired&&studio.livePublishEnabled&&studio.liveMediaConfigured));
   async function run(group:Group,action:string,body:object|FormData,message:string) {
     if(inFlight.current.has(group)) return null;
     inFlight.current.add(group);setPending(Array.from(inFlight.current));setFeedback(undefined);
@@ -215,21 +190,5 @@ function DraftEditor({draft,studio,connection,reload,onDraft,creating}:{draft:Dr
       </section>
     </div>
     {feedback&&<p className={feedback.error?"error spaced":"notice spaced"} role={feedback.error?"alert":"status"}>{feedback.text}</p>}
-    <details className="card section spaced studio-publish">
-      <summary><strong>Publikasi Instagram</strong> · lakukan nanti setelah konten ditinjau</summary>
-      <p className="muted">Akun tujuan {connection?"@"+connection.username:"belum terhubung"} · {ready?"Media siap":"Media belum siap"}</p>
-      {!rights&&<p className="muted">Unduh gambar dan salin caption selagi akun, izin, atau URL HTTPS media belum siap.</p>}
-      {attempt&&<div className="notice"><strong>{attempts[attempt.status]??attempt.status}</strong>{attempt.error&&<p>{attempt.error}</p>}
-        {attempt.permalink&&<a className="text-link" href={attempt.permalink} target="_blank" rel="noreferrer">Buka permalink</a>}</div>}
-      {draft.mode==="DEMO"&&!locked&&<label>Simulasi respons Meta<select value={scenario} onChange={e=>setScenario(e.target.value)}>
-        <option value="success">Sukses</option><option value="failure">Ditolak</option><option value="timeout">Timeout, kemudian terkonfirmasi</option><option value="unknown">Timeout, status tetap belum diketahui</option></select></label>}
-      <div className="actions">{!locked&&<><button className="btn" disabled={busy||dirty||!ready||draft.captionStatus!=="READY"||!!draft.approvedAt}
-        onClick={()=>void update("publish","studio-approve",{updatedAt:draft.updatedAt},"Draf ditinjau dan disetujui.")}>{draft.approvedAt?"Sudah ditinjau":"Setujui draf"}</button>
-        <button className="btn primary" disabled={busy||dirty||!rights||!ready||!draft.approvedAt}
-          onClick={()=>void update("publish","instagram-publish",{simulate:draft.mode==="DEMO"?scenario:undefined},"Status publikasi diperbarui.")}>
-          {attempt?.status==="FAILED"?"Coba publikasi lagi":draft.mode==="DEMO"?"Publikasikan simulasi":"Publikasikan"}</button></>}
-        {locked&&attempt?.status!=="PUBLISHED"&&<button className="btn tint" disabled={busy} onClick={()=>void update("publish","instagram-reconcile",{},"Status upaya diperiksa.")}>Cek status publikasi</button>}
-      </div>
-    </details>
   </>;
 }
