@@ -141,11 +141,6 @@ npm run ifra:import -- aturan.json pemetaan.json
 
 Pemetaan adalah array `{workspaceId, materialId, profile}` sesuai `materialProfileSchema` di `src/lib/ifra.ts`. Sertakan hanya sumber/pemetaan yang boleh dibagikan; dokumen pemasok privat disimpan di luar repo.
 
-### Demo dan tes sintetis
-
-`data/ifra/category-4-simulation.json` ber-ID `SIM-CAT4-r1` berisi pembatasan, larangan, dan spesifikasi fiktif untuk pengujian. Dataset ini hanya dapat digunakan pada workspace demo dengan bukti berlabel SIMULASI. Data resmi dan sintetis tidak boleh dicampur.
-
-Untuk demo UI dengan data belum lengkap, `IFRA_DEMO_ALLOW_REVIEW=true` hanya berlaku jika workspace adalah demo dan `DEMO_MODE=true`. Status tetap REVIEW, tindakan kelanjutan dicatat beserta pelaku/waktu, dan layar menampilkan penjelasan simulasi. Default rilis adalah **false**. Pengaturan ini hanya untuk simulasi, bukan produksi atau uji fisik bahan yang belum dinilai.
 
 ## Model dan batas hasil
 
