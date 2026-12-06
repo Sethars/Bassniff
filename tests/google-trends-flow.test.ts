@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { Prisma } from "@prisma/client";
 import { db } from "../src/lib/db";
 import { type Actor,HttpError } from "../src/lib/access";
 import { googleTrendsView,importGoogleTrends,previewGoogleTrends } from "../src/lib/google-trends";
@@ -8,9 +9,12 @@ import { marketSources } from "../src/lib/market-data";
 import { refreshMarket } from "../src/lib/market-refresh";
 
 assert.match(new URL(process.env.DATABASE_URL!).pathname,/_qa(?:_|$)/);
-test("Workspace imports need Owner preview/confirmation; duplicates, periods, raw values, verified notes and retired history remain isolated",async t=>{
+test("Only platform curators import; Owners share curated rows while private workspace data and preview permissions stay isolated",async t=>{
   const a=await db.workspace.create({data:{name:"Trends QA",demo:true}}),b=await db.workspace.create({data:{name:"Trends other QA",demo:true}});
-  const actor:Actor={userId:"qa-trends-owner",name:"QA",workspaceId:a.id,workspaceName:a.name,demo:true,role:"OWNER"},other={...actor,workspaceId:b.id};
+  const actor:Actor={userId:"qa-trends-owner",name:"QA",workspaceId:a.id,workspaceName:a.name,demo:true,role:"OWNER"},other={...actor,userId:"qa-trends-reader",workspaceId:b.id};
+  const oldWorkspace=process.env.MARKET_TRENDS_WORKSPACE_ID,oldCurators=process.env.MARKET_CURATOR_USER_IDS;
+  process.env.MARKET_TRENDS_WORKSPACE_ID=a.id;process.env.MARKET_CURATOR_USER_IDS=actor.userId;
+  t.after(()=>{for(const [key,value] of [["MARKET_TRENDS_WORKSPACE_ID",oldWorkspace],["MARKET_CURATOR_USER_IDS",oldCurators]]){if(value===undefined)delete process.env[key!];else process.env[key!]=value;}});
   const legacy="history-trends-"+Date.now();
   t.after(async()=>{await db.workspace.deleteMany({where:{id:{in:[a.id,b.id]}}});await db.marketObservation.deleteMany({where:{externalId:legacy}});await db.$disconnect();});
   const csv='query,search interest,increase percent\n"jpg le male le parfum",90,"3.950%"\n"Jean Paul Gaultier Le Male Le Parfum",80,Breakout\n,20,5%\n"parfum tahan lama",,\n';
@@ -21,16 +25,29 @@ test("Workspace imports need Owner preview/confirmation; duplicates, periods, ra
   await assert.rejects(importGoogleTrends(actor,form()),/preview/);await assert.rejects(importGoogleTrends(actor,body({...metadata,confirmed:false})));
   await assert.rejects(importGoogleTrends(actor,body(metadata,csv+"tampered,1,1%")),/Preview/);
   await assert.rejects(importGoogleTrends({...actor,role:"PERFUMER"},body()),(e:unknown)=>e instanceof HttpError&&e.status===403);
-  await assert.rejects(importGoogleTrends(other,body()),/Preview/);assert.equal(await db.project.count({where:{workspaceId:a.id}}),0);
+  await assert.rejects(previewGoogleTrends(other,form()),(e:unknown)=>e instanceof HttpError&&e.status===403);
+  await assert.rejects(importGoogleTrends(other,body()),(e:unknown)=>e instanceof HttpError&&e.status===403);
+  await assert.rejects(importGoogleTrends({...actor,workspaceId:b.id},body()),/Preview/);assert.equal(await db.project.count({where:{workspaceId:a.id}}),0);
   const race=await Promise.all([importGoogleTrends(actor,body()),importGoogleTrends(actor,body())]);assert.equal(new Set(race.map(r=>r.import.id)).size,1);assert.equal(race.filter(r=>r.duplicate).length,1);
   const saved=race[0].import;assert.equal(saved.validCount,3);assert.equal(saved.invalidCount,1);
   await importGoogleTrends(actor,body({...metadata,period:"7D",periodStart:"2026-11-28T13:07:00.000Z"}));assert.equal(await db.googleTrendsImport.count({where:{workspaceId:a.id}}),2);
-  assert.equal((await googleTrendsView(other,new URLSearchParams())).imports.length,0);
-  await assert.rejects(googleTrendsView(other,new URLSearchParams({import:saved.id})),(e:unknown)=>e instanceof HttpError&&e.status===404);
-  const empty=await googleTrendsView(actor,new URLSearchParams({import:saved.id}));assert.equal(empty.notes.length,0);assert.equal(empty.selected!.rows[0].interestRaw,"90");assert.equal(empty.selected!.rows[0].changeRaw,"3.950%");
+  const reader=await googleTrendsView(other,new URLSearchParams({import:saved.id}));
+  assert.equal(reader.imports.length,2);assert.equal(reader.canImport,false);assert.equal(reader.selected!.id,saved.id);
+  assert.deepEqual(reader.selected!.invalidRows,[]);
+  for(const key of ["workspaceId","importedBy","fileHash","contextHash"])assert.ok(!(key in reader.selected!),"Internal import metadata stays private: "+key);
+  const raw=await db.googleTrendsImport.findUniqueOrThrow({where:{id:saved.id}});
+  const privateImport=await db.googleTrendsImport.create({data:{...raw,id:undefined,workspaceId:b.id,fileHash:"private-workspace-file",seed:"Private workspace import",rows:raw.rows as Prisma.InputJsonValue,invalidRows:raw.invalidRows as Prisma.InputJsonValue}});
+  await assert.rejects(googleTrendsView(actor,new URLSearchParams({import:privateImport.id})),(e:unknown)=>e instanceof HttpError&&e.status===404);
+  assert.equal((await googleTrendsView(other,new URLSearchParams())).imports.length,2);
+  await assert.rejects(googleTrendsView({...other,role:"PERFUMER"},new URLSearchParams()),(e:unknown)=>e instanceof HttpError&&e.status===403);
+  const empty=await googleTrendsView(actor,new URLSearchParams({import:saved.id}));assert.equal(empty.canImport,true);assert.equal(empty.notes.length,0);assert.equal(empty.selected!.rows[0].interestRaw,"90");assert.equal(empty.selected!.rows[0].changeRaw,"3.950%");
   const project=await db.project.create({data:{workspaceId:a.id,name:"QA catalog",concept:"Aroma QA",segment:"QA",priorities:"QA",budget:22000,bottleGrams:30,batchGrams:120}});
   await db.marketReference.create({data:{projectId:project.id,brand:"Jean Paul Gaultier",product:"Le Male Le Parfum",variant:"",family:"Amber",notes:["Vanila","Kapulaga"],notesVerified:true,price:null,currency:"IDR",volumeMl:null,channel:"Fixture",url:"https://catalog.invalid/jpg",recordedAt:new Date()}});
   const view=await googleTrendsView(actor,new URLSearchParams({import:saved.id}));assert.equal(view.matching.productCount,1);assert.equal(view.matching.verifiedCount,1);assert.equal(view.notes.length,2);assert.ok(view.notes.every(n=>n.products.length===1));assert.equal(view.selected!.rows[0].products[0].url,"https://catalog.invalid/jpg");
+  const isolated=await googleTrendsView(other,new URLSearchParams({import:saved.id}));assert.equal(isolated.notes.length,0);assert.ok(isolated.selected!.rows.every(row=>row.products.length===0),"Viewer never receives another workspace's private catalog");
+  const alternate={...actor,workspaceId:b.id};const alternatePreview=await previewGoogleTrends(alternate,form());const alternateBody=body();alternateBody.set("previewToken",alternatePreview.previewToken);
+  const repeated=await importGoogleTrends(alternate,alternateBody);assert.equal(repeated.duplicate,true);assert.equal(repeated.import.id,saved.id);
+  delete process.env.MARKET_CURATOR_USER_IDS;await assert.rejects(previewGoogleTrends(actor,form()),(e:unknown)=>e instanceof HttpError&&e.status===403);process.env.MARKET_CURATOR_USER_IDS=actor.userId;
   await db.marketObservation.create({data:{mode:"DEMO",source:"TIKTOK",externalId:legacy,title:"Historical only",publisher:"Legacy",url:"https://history.invalid",fetchedAt:new Date(),expiresAt:new Date(0)}});
   await refreshMarket("DEMO");assert.equal(await db.marketObservation.count({where:{externalId:legacy}}),1);
   assert.deepEqual(marketSources,["GNEWS","YOUTUBE"]);const market=await marketView(actor,new URLSearchParams({mode:"DEMO"}));assert.equal(market.sources.length,2);assert.ok(!("tiktok" in market));

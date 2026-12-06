@@ -8,6 +8,7 @@ import { analyzePosition, marketMode, marketView, ownerProject, positionView, pr
 import { refreshMarket } from "@/lib/market-refresh";
 import { approveDraft, createDraft, generateDraftCaption, generateStudioImage, getDraftMedia, saveCaption, studioView, studioUploadLimit, uploadStudioImage } from "@/lib/instagram-studio";
 import { connectDemoInstagram, connectInstagram, instagramSetup, publishInstagram, reconcileInstagram } from "@/lib/instagram-meta";
+import { needMarketCurator } from "@/lib/market-curation";
 import { googleTrendsView,importGoogleTrends,previewGoogleTrends } from "@/lib/google-trends";
 
 type Params = { params: Promise<{action:string}> };
@@ -48,6 +49,7 @@ export async function POST(request: Request, ctx: Params) {
     needOwner(user);
     const {action}=await ctx.params;
     if(action==="trends-preview"||action==="trends-import") {
+      needMarketCurator(user);
       if(Number(request.headers.get("content-length"))>1_050_000)return invalid("CSV maksimal 1 MB.");
       const form=await request.formData();return response(await (action==="trends-preview"?previewGoogleTrends(user,form):importGoogleTrends(user,form)));
     }

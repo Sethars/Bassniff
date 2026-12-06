@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { type Actor,HttpError,invalid,missing,needOwner } from "./access";
 import { db } from "./db";
+import { canCurateMarket,needMarketCurator,sharedTrendsWorkspaceId } from "./market-curation";
 import { marketProducts } from "./market-position";
 import { matchedProducts,type Product } from "./market-data";
 import { inferTrendsFile,parseGoogleTrendsCsv,queryClassification,type TrendsRow } from "./google-trends-csv";
@@ -23,7 +24,7 @@ async function uploaded(form:FormData){
 }
 function parse(text:string,listType:"TOP"|"RISING") {try{return parseGoogleTrendsCsv(text,listType);}catch(error){return invalid(error instanceof Error?error.message:"CSV tidak dapat dibaca.");}}
 export async function previewGoogleTrends(actor:Actor,form:FormData){
-  needOwner(actor);const file=await uploaded(form),hint=inferTrendsFile(file.fileName);
+  needMarketCurator(actor);const file=await uploaded(form),hint=inferTrendsFile(file.fileName);
   const listType=z.enum(["TOP","RISING"]).parse(form.get("listType")||hint.listType||"TOP");
   const data=parse(file.text,listType);
   const payload=Buffer.from(JSON.stringify({workspaceId:actor.workspaceId,userId:actor.userId,hash:file.fileHash,expires:Date.now()+30*60000})).toString("base64url");
@@ -38,27 +39,29 @@ function verifyPreview(actor:Actor,hash:string,token:unknown){
 }
 const metaSelect={id:true,fileName:true,seed:true,region:true,period:true,periodStart:true,periodEnd:true,listType:true,entryKind:true,sourceUrl:true,validCount:true,invalidCount:true,importedAt:true} as const;
 export async function importGoogleTrends(actor:Actor,form:FormData){
-  needOwner(actor);const file=await uploaded(form);verifyPreview(actor,file.fileHash,form.get("previewToken"));
+  needMarketCurator(actor);const file=await uploaded(form);verifyPreview(actor,file.fileHash,form.get("previewToken"));
   const metadata=trendsMetadataSchema.parse(JSON.parse(String(form.get("metadata")??"{}")));
   const data=parse(file.text,metadata.listType);if(!data.validCount)return invalid("Tidak ada baris valid untuk disimpan. Periksa alasan pada preview.");
   const contextHash=sha(JSON.stringify({seed:metadata.seed.normalize("NFC").toLowerCase(),region:metadata.region.normalize("NFC").toLowerCase(),period:metadata.period,
     start:new Date(metadata.periodStart).toISOString(),end:new Date(metadata.periodEnd).toISOString(),listType:metadata.listType,entryKind:data.entryKind}));
-  const where={workspaceId_fileHash_contextHash:{workspaceId:actor.workspaceId,fileHash:file.fileHash,contextHash}};
+  const workspaceId=sharedTrendsWorkspaceId()!;
+  const where={workspaceId_fileHash_contextHash:{workspaceId,fileHash:file.fileHash,contextHash}};
   const prior=await db.googleTrendsImport.findUnique({where,select:metaSelect});if(prior)return {import:prior,duplicate:true};
   const {confirmed:_,...fields}=metadata;void _;
-  try{const saved=await db.googleTrendsImport.create({data:{workspaceId:actor.workspaceId,importedBy:actor.userId,fileName:file.fileName,fileHash:file.fileHash,contextHash,
+  try{const saved=await db.googleTrendsImport.create({data:{workspaceId,importedBy:actor.userId,fileName:file.fileName,fileHash:file.fileHash,contextHash,
       ...fields,periodStart:new Date(metadata.periodStart),periodEnd:new Date(metadata.periodEnd),entryKind:data.entryKind,
       rows:data.rows.filter(row=>!row.issues.length),invalidRows:data.rows.filter(row=>row.issues.length),validCount:data.validCount,invalidCount:data.invalidCount},select:metaSelect});
     return {import:saved,duplicate:false};
   }catch(error){if(error instanceof Prisma.PrismaClientKnownRequestError&&error.code==="P2002")return {import:await db.googleTrendsImport.findUniqueOrThrow({where,select:metaSelect}),duplicate:true};throw error;}
 }
 export async function googleTrendsView(actor:Actor,query:URLSearchParams){
-  needOwner(actor);const listType=z.enum(["TOP","RISING"]).parse(query.get("list")??"TOP"),entryKind=z.enum(["QUERY","TOPIC"]).parse(query.get("kind")??"QUERY");
-  const imports=await db.googleTrendsImport.findMany({where:{workspaceId:actor.workspaceId},select:metaSelect,orderBy:[{importedAt:"desc"},{id:"desc"}],take:150});
+  needOwner(actor);const canImport=canCurateMarket(actor),workspaceId=sharedTrendsWorkspaceId()??actor.workspaceId;
+  const listType=z.enum(["TOP","RISING"]).parse(query.get("list")??"TOP"),entryKind=z.enum(["QUERY","TOPIC"]).parse(query.get("kind")??"QUERY");
+  const imports=await db.googleTrendsImport.findMany({where:{workspaceId},select:metaSelect,orderBy:[{importedAt:"desc"},{id:"desc"}],take:150});
   const requested=query.get("import");
-  const selected=await db.googleTrendsImport.findFirst({where:{workspaceId:actor.workspaceId,listType,entryKind,...(requested?{id:requested}:{})},orderBy:[{importedAt:"desc"},{id:"desc"}]});
+  const selected=await db.googleTrendsImport.findFirst({where:{workspaceId,listType,entryKind,...(requested?{id:requested}:{})},orderBy:[{importedAt:"desc"},{id:"desc"}],select:{...metaSelect,rows:true,invalidRows:true}});
   if(requested&&!selected)return missing();
-  if(!selected)return {imports,selected:null,notes:[],matching:{productCount:0,verifiedCount:0,unmatchedCount:0}};
+  if(!selected)return {canImport,imports,selected:null,notes:[],matching:{productCount:0,verifiedCount:0,unmatchedCount:0}};
   const products=(await marketProducts(actor,"LIVE")).map(p=>{const words=p.brand.match(/[\p{L}\p{N}]+/gu)??[];const acronym=words.map(word=>word[0]).join("");
     return {...p,brandAliases:words.length>=3?[...(p.brandAliases??[]),acronym]:p.brandAliases};});
   const matched=new Map<string,Product>();
@@ -71,6 +74,6 @@ export async function googleTrendsView(actor:Actor,query:URLSearchParams){
   const notes=new Map<string,{name:string;products:{id:string;name:string;url:string}[]}>();
   for(const product of matched.values())for(const note of product.notes){const key=note.name.toLowerCase(),item=notes.get(key)??{name:note.name,products:[]};
     if(!item.products.some(p=>p.id===product.id))item.products.push({id:product.id,name:[product.brand,product.name,product.variant].filter(Boolean).join(" "),url:note.url});notes.set(key,item);}
-  return {imports,selected:{...selected,rows},notes:[...notes.values()].sort((a,b)=>b.products.length-a.products.length),
+  return {canImport,imports,selected:{...selected,rows,invalidRows:canImport?selected.invalidRows:[]},notes:[...notes.values()].sort((a,b)=>b.products.length-a.products.length),
     matching:{productCount:matched.size,verifiedCount:[...matched.values()].filter(p=>p.notes.length).length,unmatchedCount:rows.filter(row=>!row.products.length).length}};
 }

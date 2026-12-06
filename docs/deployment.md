@@ -24,7 +24,7 @@ node --env-file=.env.deploy --import tsx prisma/seed.ts
 
 Migrasi `20261206000009_supabase_private_tables` mengaktifkan RLS dan mencabut akses tabel Bassniff dari role Data API `anon`/`authenticated`. Login memakai Better Auth melalui backend Prisma; tidak ada akses tabel langsung dari browser. Koneksi server harus memakai pemilik tabel atau role `BYPASSRLS`, seperti koneksi postgres pooler yang disediakan proyek ini.
 
-Tidak ada `migrate reset`. Ruleset rilis adalah `IFRA-51-CAT4-r1`; data pemasok yang belum lengkap tetap REVIEW. Seed tidak membawa database, foto, respons panel, atau token undangan lokal. Buat undangan Tester baru dari website publik. Google Trends diimpor melalui UI memakai CSV asli dan metadata sumber yang telah dikonfirmasi; hasil impor dibatasi workspace.
+Tidak ada `migrate reset`. Ruleset rilis adalah `IFRA-51-CAT4-r1`; data pemasok yang belum lengkap tetap REVIEW. Seed tidak membawa database, foto, respons panel, atau token undangan lokal. Buat undangan Tester baru dari website publik. Google Trends diimpor melalui UI memakai CSV asli dan metadata sumber yang telah dikonfirmasi; hasil kurasi dibaca semua Owner, sementara preview/impor dibatasi ke ID pengelola. Proyek dan referensi katalog privat tetap dibatasi workspace masing-masing.
 
 ## Vercel
 
@@ -50,6 +50,8 @@ Masukkan environment variables pada **Project → Settings → Environment Varia
 | `GNEWS_METADATA_ALLOWED`, `GNEWS_RETENTION_HOURS` | Izin metadata yang telah dikonfirmasi dan retensi sesuai paket. |
 | `YOUTUBE_API_KEY` | Key project dengan YouTube Data API v3 aktif. |
 | `MARKET_REFRESH_MINUTES`, `MARKET_MANUAL_MINUTES` | `60` dan `15`. |
+| `MARKET_TRENDS_WORKSPACE_ID` | ID workspace sumber kurasi yang dapat dibaca semua Owner. Pilih hanya workspace berisi data pasar yang memang akan dibagikan. |
+| `MARKET_CURATOR_USER_IDS` | ID akun pembuat/pengelola yang boleh preview dan impor. Simpan di server; daftar dipisahkan koma. |
 
 Samakan database web dan GitHub Actions. Pastikan **Settings → Deployment Protection** mengizinkan URL produksi diakses tanpa login Vercel; halaman staf tetap dilindungi login Bassniff. URL preview tidak dipakai untuk undangan publik. Setelah perubahan env, redeploy.
 

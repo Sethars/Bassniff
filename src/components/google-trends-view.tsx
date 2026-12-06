@@ -8,7 +8,7 @@ import type { TrendsKind,TrendsList,TrendsRow } from "@/lib/google-trends-csv";
 
 type ImportMeta={id:string;fileName:string;seed:string;region:string;period:string;periodStart:string;periodEnd:string;listType:TrendsList;entryKind:TrendsKind;sourceUrl:string;validCount:number;invalidCount:number;importedAt:string};
 type Enriched=TrendsRow&{classification:string;matchStatus:string;products:{id:string;name:string;url:string|null;notes:string[];notesVerified:boolean}[]};
-type View={imports:ImportMeta[];selected:(ImportMeta&{rows:Enriched[];invalidRows:TrendsRow[]})|null;notes:{name:string;products:{id:string;name:string;url:string}[]}[];matching:{productCount:number;verifiedCount:number;unmatchedCount:number}};
+type View={canImport:boolean;imports:ImportMeta[];selected:(ImportMeta&{rows:Enriched[];invalidRows:TrendsRow[]})|null;notes:{name:string;products:{id:string;name:string;url:string}[]}[];matching:{productCount:number;verifiedCount:number;unmatchedCount:number}};
 type Preview={fileName:string;fileHash:string;entryKind:TrendsKind;listType:TrendsList;rows:TrendsRow[];validCount:number;invalidCount:number;previewToken:string;hint:{region:string;start:string;end:string;listType:TrendsList|null}};
 type UploadFile={file:File;preview?:Preview;error?:string};
 const date=(value:string)=>new Date(value).toLocaleString("id-ID",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Jakarta"})+" WIB";
@@ -20,7 +20,7 @@ export function GoogleTrends({onIdea}:{onIdea:(idea:MarketIdea)=>void}) {
   const [selectedId,setSelectedId]=useState(""),[showImport,setShowImport]=useState(false),[files,setFiles]=useState<UploadFile[]>([]);
   const [busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
   const query=new URLSearchParams({list,kind,...(selectedId?{import:selectedId}:{})});
-  const resource=useOwnerResource<View>("trends?"+query),data=resource.data;
+  const resource=useOwnerResource<View>("trends?"+query,30_000),data=resource.data;
   const choices=data?.imports.filter(row=>row.listType===list&&row.entryKind===kind&&(!period||row.period===period))??[];
   const selected=data?.selected&&(!period||data.selected.period===period)?data.selected:null;
   async function preview(input:FileList|null){
@@ -40,8 +40,8 @@ export function GoogleTrends({onIdea}:{onIdea:(idea:MarketIdea)=>void}) {
       segment:"Pengguna parfum sesuai kebutuhan pencarian yang dipilih",profile:notes.join(", ").slice(0,300)});
   }
   return <section className="card section spaced trends-section">
-    <div className="section-head"><div><h2>Tren Pencarian Parfum</h2><p>Daftar Google Trends yang diimpor, terpisah dari artikel dan views video.</p></div>
-      <button className="btn tint" onClick={()=>setShowImport(true)}><Upload size={16}/> Impor CSV Google Trends</button></div>
+    <div className="section-head"><div><h2>Tren Pencarian Parfum</h2><p>Data Google Trends yang dikurasi Bassniff, tersedia untuk semua Brand Owner. Terpisah dari artikel dan views video.</p></div>
+      {data?.canImport&&<button className="btn tint" onClick={()=>setShowImport(true)}><Upload size={16}/> Impor CSV Google Trends</button>}</div>
     <div className="actions spaced" role="tablist" aria-label="Daftar Google Trends">{(["TOP","RISING"] as const).map(tab=><button key={tab} role="tab" aria-selected={list===tab} className={"btn "+(list===tab?"primary":"")} onClick={()=>change(tab,kind,period)}>{labels[tab]}</button>)}</div>
     <div className="form-grid spaced"><label>Jenis entri<select value={kind} onChange={e=>change(list,e.target.value as TrendsKind,period)}><option value="QUERY">Kueri pencarian</option><option value="TOPIC">Topik Google</option></select></label>
       <label>Periode impor<select value={period} onChange={e=>change(list,kind,e.target.value)}><option value="">Semua periode</option><option value="24H">24 jam</option><option value="7D">7 hari</option></select></label></div>
@@ -61,9 +61,9 @@ export function GoogleTrends({onIdea}:{onIdea:(idea:MarketIdea)=>void}) {
         {data?.notes.length?<div className="trends-notes spaced">{data.notes.map(note=><div key={note.name}><strong>{note.name} · {note.products.length} produk</strong><meter min={0} max={Math.max(1,data.matching.verifiedCount)} value={note.products.length} aria-label={note.name}/>
           <small>{note.products.map((p,index)=><span key={p.id}>{index>0?" · ":""}<a className="text-link" href={p.url} target="_blank" rel="noreferrer">{p.name}</a></span>)}</small></div>)}</div>:<p className="notice spaced">{data?.matching.productCount?"Produk sudah cocok, tetapi belum ada notes yang terverifikasi.":"Belum ada varian produk yang cocok dengan katalog terverifikasi. Notes tidak ditebak dari kueri/topik."}</p>}
       </section>
-      {selected.invalidCount>0&&<details className="spaced"><summary>Baris yang tidak dipakai ({selected.invalidCount})</summary><PreviewTable rows={selected.invalidRows}/></details>}
-    </>:<p className="empty-inline">Belum ada impor untuk jenis daftar, entri, dan periode ini. Impor CSV untuk melihat tren pencarian, termasuk saat grafik artikel kosong.</p>}
-    {showImport&&<Modal title="Impor CSV Google Trends" close={()=>setShowImport(false)}>
+      {data?.canImport&&selected.invalidCount>0&&<details className="spaced"><summary>Baris yang tidak dipakai ({selected.invalidCount})</summary><PreviewTable rows={selected.invalidRows}/></details>}
+    </>:<p className="empty-inline">Belum ada data kurasi untuk jenis daftar, entri, dan periode ini. Pilih daftar atau periode lain; data akan tampil setelah diperbarui pengelola Bassniff.</p>}
+    {data?.canImport&&showImport&&<Modal title="Impor CSV Google Trends" close={()=>setShowImport(false)}>
       <p>Unggah ekspor Top/Rising Queries atau Topics. Tinjau preview dan konfirmasikan metadata setiap file sebelum menyimpan. Maksimal 10 file, masing-masing 1 MB.</p>
       <label className="form-label spaced">File CSV Google Trends<input type="file" accept=".csv,text/csv" multiple disabled={busy} onChange={e=>void preview(e.target.files)}/></label>
       {busy&&<p role="status">Membaca preview…</p>}
