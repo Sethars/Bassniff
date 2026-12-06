@@ -34,6 +34,7 @@ Masukkan environment variables pada **Project → Settings → Environment Varia
 
 | Nama | Nilai |
 | --- | --- |
+| `BASSNIFF_DIST_DIR` | `.next` agar adapter Next.js Vercel membaca hasil build pada direktori standar. |
 | `DATABASE_URL` | Transaction pooler Supabase, bukan localhost. |
 | `DIRECT_URL` | Session pooler/direct Supabase. |
 | `BETTER_AUTH_SECRET` | Secret acak baru minimal 32 byte, berbeda dari instalasi lokal. |
