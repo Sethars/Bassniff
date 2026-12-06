@@ -17,6 +17,7 @@ type Draft={
   context:{origin:string;longevity:string;otherClaims:string};
 };
 type Studio={
+  uploadLimitBytes:number;
   context:{name:string;inspiration:string;audience:string;profile:string[];briefVersion:number|null};
   positions:{id:string;method:string;ideas:{title:string;angle:string;segment:string}[]}[];
   drafts:Draft[];accounts:{mode:Mode;username:string;expiresAt:string|null;expired:boolean;scopes:string[]}[];
@@ -62,6 +63,7 @@ function StudioProject({projectId,projectName,demo,entry}:{projectId:string;proj
       updateDraft(saved);setSelected(saved.id);setShowForm(false);
       const photo=form.get("photo");
       if(photo instanceof File && photo.size>0) {
+        if(photo.size>(data?.uploadLimitBytes??4_000_000)) throw new Error("Foto maksimal "+(data?.uploadLimitBytes??4_000_000)/1_000_000+" MB. Perkecil foto lalu unggah kembali; caption tetap tersimpan.");
         const upload=new FormData();upload.set("image",photo);upload.set("kind","reference");
         updateDraft(await ownerApi<Draft>("studio-upload?draft="+encodeURIComponent(saved.id),upload));
       }
@@ -100,7 +102,7 @@ function StudioProject({projectId,projectName,demo,entry}:{projectId:string;proj
         <label className="market-selection"><input type="checkbox" required/> Saya mengonfirmasi profil aroma yang ditulis di atas</label>
         <div className="form-grid"><label>Target audiens<input name="audience" defaultValue={idea?.segment??data.context.audience} maxLength={220} required/></label>
           <label>Tone of voice<input name="tone" defaultValue="Hangat, mudah dipahami" maxLength={100} required/></label></div>
-        <label>Foto botol referensi (opsional)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"/><small>Foto asli disimpan privat. Salinan kecil digunakan saat Anda menekan Buat gambar.</small></label>
+        <label>Foto botol referensi (opsional)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp"/><small>Maksimal {data.uploadLimitBytes/1_000_000} MB. Foto asli disimpan privat. Salinan kecil digunakan saat Anda menekan Buat gambar.</small></label>
         <details><summary>Klaim yang sudah terdokumentasi</summary><p className="muted">Kosongkan jika belum ada bukti. Klaim ini dicatat pada draf dan tidak boleh dibuat-buat.</p>
           <div className="form-grid"><label>Asal bahan<input name="origin" maxLength={250}/></label><label>Ketahanan<input name="longevity" maxLength={220}/></label></div>
           <label>Klaim lain yang terverifikasi<textarea name="otherClaims" maxLength={300}/></label>
@@ -170,6 +172,7 @@ function DraftEditor({draft,studio,connection,reload,onDraft,creating}:{draft:Dr
   }
   async function sendImage(kind:"visual"|"reference") {
     if(!upload) return;
+    if(upload.size>studio.uploadLimitBytes) {setFeedback({error:true,text:"Foto maksimal "+studio.uploadLimitBytes/1_000_000+" MB. Perkecil foto lalu coba lagi."});return;}
     const form=new FormData();form.set("image",upload);form.set("kind",kind);
     await run("image","studio-upload?draft="+encodeURIComponent(draft.id),form,kind==="visual"?"Gambar feed tersimpan.":"Foto asli tersimpan privat. Tekan Buat gambar untuk menggunakan salinannya.");
   }
@@ -203,7 +206,7 @@ function DraftEditor({draft,studio,connection,reload,onDraft,creating}:{draft:Dr
         <div className="actions spaced"><button className="btn" disabled={imageBusy||locked||(draft.mode==="LIVE"&&!studio.liveImageEnabled)} onClick={()=>void update("image","studio-image",{},"Gambar tersimpan.")}>
           <RefreshCw size={16}/>{imageBusy?"Membuat gambar…":draft.imageRevision?"Buat ulang gambar":"Buat gambar"}</button>
           {draft.imageRevision&&<a className="btn tint" href={imageUrl(draft,true)} download><Download size={16}/> Unduh gambar</a>}</div>
-        {!locked&&<div className="form-stack spaced"><label>Pilih foto referensi<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setUpload(e.target.files?.[0])}/></label>
+        {!locked&&<div className="form-stack spaced"><label>Pilih foto referensi<input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setUpload(e.target.files?.[0])}/><small>Maksimal {studio.uploadLimitBytes/1_000_000} MB.</small></label>
           <div className="actions"><button className="btn" disabled={imageBusy||!upload} onClick={()=>void sendImage("visual")}>Unggah gambar</button>
             <button className="btn" disabled={imageBusy||!upload} onClick={()=>void sendImage("reference")}>Jadikan foto referensi</button>
             {draft.mode==="DEMO"&&<button className="btn" disabled={imageBusy} onClick={()=>void update("image","studio-image",{simulateFailure:true},"Simulasi selesai.")}>Simulasikan gagal gambar</button>}</div>

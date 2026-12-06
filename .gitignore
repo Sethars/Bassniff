@@ -15,3 +15,7 @@ test-results/
 # Optional publisher downloads; commit the source manifest, not the local archive.
 data/ifra/reference/*
 !data/ifra/reference/manifest.json
+
+# Local Vercel project link and deployment artifacts
+.vercel/
+.vercel

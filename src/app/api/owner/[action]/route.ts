@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { GeminiDraftError } from "@/lib/brief-drafting";
 import { analyzePosition, marketMode, marketView, ownerProject, positionView, previewCsv, projectIdSchema, referenceSchema } from "@/lib/market-position";
 import { refreshMarket } from "@/lib/market-refresh";
-import { approveDraft, createDraft, generateDraftCaption, generateStudioImage, getDraftMedia, saveCaption, studioView, uploadStudioImage } from "@/lib/instagram-studio";
+import { approveDraft, createDraft, generateDraftCaption, generateStudioImage, getDraftMedia, saveCaption, studioView, studioUploadLimit, uploadStudioImage } from "@/lib/instagram-studio";
 import { connectDemoInstagram, connectInstagram, instagramSetup, publishInstagram, reconcileInstagram } from "@/lib/instagram-meta";
 import { googleTrendsView,importGoogleTrends,previewGoogleTrends } from "@/lib/google-trends";
 
@@ -52,7 +52,7 @@ export async function POST(request: Request, ctx: Params) {
       const form=await request.formData();return response(await (action==="trends-preview"?previewGoogleTrends(user,form):importGoogleTrends(user,form)));
     }
     if(action==="studio-upload") {
-      if(Number(request.headers.get("content-length"))>12_100_000) return invalid("Unggah maksimal 12 MB.");
+      if(Number(request.headers.get("content-length"))>studioUploadLimit()+100_000) throw new HttpError(413,"Unggah maksimal "+studioUploadLimit()/1_000_000+" MB. Perkecil foto, lalu coba lagi.");
       return response(await uploadStudioImage(user,projectIdSchema.parse(query.get("draft")),await request.formData()));
     }
     const input:unknown=await request.json();

@@ -7,7 +7,8 @@ export async function ownerApi<T>(path:string,body?:object,signal?:AbortSignal):
   const response=await fetch("/api/owner/"+path,{cache:"no-store",signal,...(body ? {
     method:"POST",body:form?body:JSON.stringify(body),...(!form?{headers:{"Content-Type":"application/json"}}:{}),
   }:{})});
-  const data=await response.json();
+  const data=await response.json().catch(()=>null);
+  if(response.status===413) throw new Error(data?.error??"Ukuran unggahan melebihi batas server. Perkecil foto lalu coba lagi.");
   if(!response.ok) throw new Error(data?.error??"Permintaan belum dapat diproses.");
   return data as T;
 }

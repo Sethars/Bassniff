@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev --hostname 127.0.0.1 --port 3101",
-    "build": "next build",
+    "build": "next build --webpack",
     "start": "next start --hostname 127.0.0.1 --port 3101",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
@@ -22,7 +22,8 @@
     "test:studio": "node --env-file=.env --import tsx --test tests/market-studio-flow.test.ts",
     "test:studio:qa": "node --env-file=.env.studio-qa --import tsx --test --test-concurrency=1 tests/studio-flow.test.ts tests/studio-oauth.test.ts tests/market-studio-flow.test.ts",
     "test:studio:live": "node --env-file=.env.studio-qa --import tsx --test tests/studio-live.test.ts",
-    "test:trends": "node --env-file=.env.studio-qa --import tsx --test --test-concurrency=1 tests/google-trends-flow.test.ts tests/market-refresh.test.ts"
+    "test:trends": "node --env-file=.env.studio-qa --import tsx --test --test-concurrency=1 tests/google-trends-flow.test.ts tests/market-refresh.test.ts",
+    "test:deployment": "node --env-file=.env --import tsx --test --test-concurrency=1 tests/deployment-flow.test.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.0",
@@ -52,5 +53,8 @@
       "deepmerge-ts": "8.0.0",
       "effect": "3.22.1"
     }
+  },
+  "engines": {
+    "node": "24.x"
   }
 }

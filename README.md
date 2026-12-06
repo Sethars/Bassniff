@@ -283,3 +283,7 @@ Checkout gabungan dari `305cbbd` diuji dengan instalasi `npm ci` (0 kerentanan),
 ### Verifikasi pembaruan Market Intelligence
 
 Pembaruan Google Trends dan data live diuji dengan migrasi tambahan pada database QA, 21 tes unit dan 8 tes integrasi (impor/isolasi workspace, worker, Market/Studio, dan Tester), lint, type check, serta build produksi. Sepuluh ekspor CSV asli dibaca lokal: 253 baris valid dan 0 baris tidak valid. Uji browser meliputi Owner tanpa proyek, preview/konfirmasi, Breakout, baris tidak valid, impor 7 hari, ide ke proyek R&D, serta tampilan 320/390/1440 piksel. Pengujian provider memakai simulasi terkontrol; tidak memanggil ulang layanan live atau memublikasikan Instagram. File CSV pengguna, hasil impor, kredensial, dan database tetap lokal.
+
+## Deployment publik
+
+Panduan demo gratis **Vercel + Supabase PostgreSQL + GitHub Actions**, nama env, migrasi, batas unggahan, dan verifikasi undangan publik tersedia di [docs/deployment.md](docs/deployment.md). Workflow refresh berjalan setiap jam pada menit 17 dan dapat dipicu manual. Konfigurasi provider dan data lokal tidak ikut dipublikasikan.

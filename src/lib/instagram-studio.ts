@@ -58,7 +58,7 @@ export async function studioView(actor:Actor,projectId:string,formulaId?:string)
     db.instagramAccount.findMany({where:{workspaceId:actor.workspaceId},select:{mode:true,username:true,expiresAt:true,scopes:true}}),
   ]);
   const image=cloudflareImageConfiguration();
-  return {context,drafts,positions,accounts:accounts.map(a=>({...a,expired:!!a.expiresAt && a.expiresAt<=new Date()})),mode:"LIVE" as const,
+  return {uploadLimitBytes:studioUploadLimit(),context,drafts,positions,accounts:accounts.map(a=>({...a,expired:!!a.expiresAt && a.expiresAt<=new Date()})),mode:"LIVE" as const,
     textProvider:activeDraftProvider(),textModel:process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite",
     liveImageEnabled:image.configured,imageModel:image.model,imageConfiguration:image,
     livePublishEnabled:process.env.INSTAGRAM_ALLOW_PUBLISH==="true"};
@@ -128,9 +128,11 @@ export async function approveDraft(actor:Actor,id:string,updatedAt:Date) {
     return tx.instagramDraft.update({where:{id},data:{approvedAt:new Date()},select:imageSelect});
   });
 }
+export const studioUploadLimit=()=>process.env.VERCEL ? 4_000_000 : 12_000_000;
+
 export async function uploadStudioImage(actor:Actor,id:string,form:FormData) {
   const file=form.get("image"),reference=form.get("kind")==="reference";
-  if(!(file instanceof File) || file.size<1 || file.size>12_000_000 || (file.type && !["image/jpeg","image/png","image/webp"].includes(file.type))) return invalid("Pilih gambar JPEG, PNG, atau WebP maksimal 12 MB.");
+  if(!(file instanceof File) || file.size<1 || file.size>studioUploadLimit() || (file.type && !["image/jpeg","image/png","image/webp"].includes(file.type))) return invalid("Pilih gambar JPEG, PNG, atau WebP maksimal "+studioUploadLimit()/1_000_000+" MB.");
   await getDraftMedia(actor,id,false);
   const raw=Buffer.from(await file.arrayBuffer());
   const prepared=reference ? await prepareBottleReference(raw) : null;

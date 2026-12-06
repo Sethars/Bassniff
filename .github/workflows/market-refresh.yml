@@ -1,0 +1,44 @@
+name: Market Intelligence refresh
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: bassniff-market-refresh-production
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      DIRECT_URL: ${{ secrets.DATABASE_URL }}
+      DEMO_MODE: 'false'
+      MARKET_REFRESH_MINUTES: '60'
+      MARKET_MANUAL_MINUTES: '15'
+      GNEWS_API_KEY: ${{ secrets.GNEWS_API_KEY }}
+      GNEWS_PLAN: ${{ vars.GNEWS_PLAN || 'free' }}
+      GNEWS_METADATA_ALLOWED: ${{ secrets.GNEWS_METADATA_ALLOWED || 'false' }}
+      GNEWS_RETENTION_HOURS: ${{ vars.GNEWS_RETENTION_HOURS || '720' }}
+      YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Check required configuration
+        run: |
+          test -n "$DATABASE_URL" || { echo 'Missing GitHub Actions secret DATABASE_URL'; exit 1; }
+          if [ -z "$YOUTUBE_API_KEY" ] && { [ -z "$GNEWS_API_KEY" ] || [ "$GNEWS_METADATA_ALLOWED" != true ]; }; then
+            echo 'Configure YOUTUBE_API_KEY or GNEWS_API_KEY with GNEWS_METADATA_ALLOWED=true.'
+            exit 1
+          fi
+      - run: npm ci
+      - run: npx prisma generate
+      - name: Refresh due sources once
+        run: node --import tsx scripts/market-worker.ts --once
